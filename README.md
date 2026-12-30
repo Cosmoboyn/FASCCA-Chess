@@ -10,6 +10,9 @@ index.html              главная страница
 css/style.css           оформление
 js/                     логика разделов (app.js — маршрутизация и меню)
 js/vendor/              chess.js и chessboard-element (библиотеки, не трогать)
+js/community.js         аккаунты и чат (Firebase)
+js/analysis.js          анализ партии
+firestore.rules         правила безопасности для чата и имён
 data/puzzles.csv.gz     задачи Lichess (CSV, сжат gzip, ~250 тыс.)
 data/openings.json      база дебютов (создаётся из PGN)
 data/pgn/               исходные PGN-сборники (их можно скачать на сайте)
@@ -64,3 +67,21 @@ engines/                движки Stockfish
 - Задачи: база Lichess, CC0.
 - Stockfish: GPL-3.0.
 - chess.js: BSD-2-Clause. chessboard-element: BSD-2-Clause.
+
+## Аккаунты и чат (Firebase)
+
+Аккаунты (имя и пароль) и чат работают через Firebase. На бесплатном тарифе (Spark) сервис не засыпает и не перезапускается, для команды хватит с запасом.
+
+1. Зайдите на console.firebase.google.com и нажмите Add project. Название например `fascca-chess`, Google Analytics можно выключить.
+2. Слева Build → Authentication → Get started → вкладка Sign-in method → Email/Password → Enable → Save.
+3. Build → Firestore Database → Create database → выберите Start in production mode, регион например europe-west.
+4. Firestore → вкладка Rules: удалите всё, вставьте содержимое файла `firestore.rules` из папки проекта, нажмите Publish.
+5. Значок шестерёнки (Project settings) → Your apps → значок `</>` (Web) → зарегистрируйте приложение, скопируйте объект `firebaseConfig`.
+6. Откройте `js/firebase-config.js` и замените `null` на скопированный объект:
+   `export const FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." };`
+7. Загрузите обновлённый файл на GitHub.
+
+Заметки:
+- Логин превращается в служебную почту вида `имя@fascca-chess.com`, которую никто не подтверждает. Поэтому восстановление пароля по почте не работает: если пароль забыт, его нужно сменить через Firebase console (Authentication → Users).
+- Читать чат может любой, писать — только залогиненные. Правила в `firestore.rules` это проверяют.
+- Конфигурацию Firebase можно публиковать, это не секрет. Безопасность держится на правилах Firestore.

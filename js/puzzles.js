@@ -1,4 +1,4 @@
-// Раздел «Задачи»: тактика из базы Lichess (CC0), фильтр по рейтингу и темам.
+// Раздел «Задачи»: тактика, фильтр по рейтингу и темам.
 import { Chess } from "./vendor/chess.js";
 import { html, createBoard, showFen, highlightSquares, loadState, saveState, sleep, $ } from "./common.js";
 
@@ -120,7 +120,7 @@ export async function renderPuzzles(view) {
               <button class="btn small" id="hint" disabled>Подсказка</button>
               <button class="btn small" id="solution" disabled>Показать решение</button>
               <button class="btn small primary task-next" id="next" disabled>Следующая задача</button>
-              <a class="btn small ghost" id="lichess" target="_blank" rel="noopener" hidden>Партия на lichess ↗</a>
+              <a class="btn small ghost" id="lichess" target="_blank" rel="noopener" hidden>Партия ↗</a>
             </div>
           </div>
         </div>
@@ -382,7 +382,7 @@ export async function renderPuzzles(view) {
   try {
     st.db = await loadDb();
     if (!st.alive) return;
-    el.info.textContent = `В базе ${st.db.length.toLocaleString("ru-RU")} задач из Lichess`;
+    el.info.textContent = `В базе ${st.db.length.toLocaleString("ru-RU")} задач`;
     const tops = countThemes(st.db).slice(0, PRESET_TOPS);
     for (const [t] of tops) {
       const b = html(`<button class="chip" type="button" aria-pressed="false" data-theme="${t}">${themeName(t)}</button>`);

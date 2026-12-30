@@ -6,6 +6,8 @@ import { renderOpenings, randomOpeningPreview } from "./openings.js";
 import { renderVideos } from "./videos.js";
 import { renderLocal } from "./local.js";
 import { initTheme } from "./theme.js";
+import { renderAnalysis } from "./analysis.js";
+import { renderAccount, renderChat, watchUser } from "./community.js";
 
 const view = $("#view");
 let current = { cleanup() {} };
@@ -16,6 +18,9 @@ const ROUTES = {
   openings: renderOpenings,
   videos: renderVideos,
   local: renderLocal,
+  analysis: renderAnalysis,
+  account: renderAccount,
+  chat: renderChat,
 };
 
 // Главный экран: слева вертикальное название, в центре два больших выбора,
@@ -101,5 +106,17 @@ async function route() {
 }
 
 initTheme();
+
+// Ссылка «Войти» или имя пользователя в шапке
+function initAccountLink() {
+  const nav = document.querySelector(".nav");
+  const link = html(`<a href="#/account" data-nav="account">Вход</a>`);
+  nav.append(link);
+  watchUser((u) => {
+    link.textContent = u ? u.displayName || "Аккаунт" : "Вход";
+  }).catch(() => {});
+}
+initAccountLink();
+
 window.addEventListener("hashchange", route);
 route();
