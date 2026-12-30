@@ -417,3 +417,47 @@ chess-board.board {
 .analysis-input textarea { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; resize: vertical; }
 
 .bar-slot { display: flex; flex: 0 0 26px; align-items: stretch; }
+
+/* ---------- главный экран: без названия, аккуратные карточки ---------- */
+.home { max-width: 960px; margin: 24px auto 0; display: grid; grid-template-columns: 1fr; gap: 34px; min-height: 0; }
+.home-main { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.big-btn {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
+  min-height: 170px; padding: 22px 24px; border-radius: 16px;
+  background: linear-gradient(160deg, #22262e 0%, #171a20 100%);
+  border: 1px solid #2c323c; color: var(--text); text-align: left;
+  transition: transform .15s, border-color .15s, box-shadow .15s;
+}
+.big-btn::before {
+  content: ""; position: absolute; top: 18px; left: 24px; width: 44px; height: 3px; border-radius: 2px;
+  background: var(--accent);
+}
+.big-btn:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 10px 26px rgba(0,0,0,.35); text-decoration: none; }
+.big-title { font-size: 1.45rem; font-weight: 650; }
+.big-sub { color: var(--muted); font-size: .95rem; }
+.home-side { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.preview { display: block; color: var(--text); }
+.preview-slot {
+  aspect-ratio: 1; width: 100%; max-width: 340px; margin: 0 auto;
+  border-radius: 14px; overflow: hidden; border: 1px solid #2c323c; background: var(--bg-2);
+  display: grid; place-items: center;
+}
+.preview:hover .preview-slot { border-color: var(--accent); }
+.preview-label { display: block; margin-top: 10px; text-align: center; font-size: 1.1rem; font-weight: 600; }
+@media (max-width: 760px) {
+  .home-main { grid-template-columns: 1fr; }
+  .big-btn { min-height: 120px; }
+  .home-side { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .preview-label { font-size: 1rem; }
+}
+
+/* ---------- ряд кнопок разделов на главном экране ---------- */
+.menu-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.menu-btn {
+  display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 12px 10px;
+  border-radius: 12px; border: 1px solid #2c323c; background: var(--panel); color: var(--text);
+  font-weight: 600; text-align: center; transition: border-color .15s, background .15s, transform .15s;
+}
+.menu-btn:hover { border-color: var(--accent); background: var(--panel-2); transform: translateY(-1px); text-decoration: none; }
+@media (max-width: 860px) { .menu-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 480px) { .menu-grid { grid-template-columns: repeat(2, 1fr); } }

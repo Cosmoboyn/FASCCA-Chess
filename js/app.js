@@ -26,19 +26,12 @@ const ROUTES = {
 // Главный экран: слева вертикальное название, в центре два больших выбора,
 // справа превью задачи и дебюта на 10-м ходу.
 function renderMenu() {
-  const letters = (word) => word.split("").map((c) => `<span>${c}</span>`).join("");
   const wrap = html(`
     <section class="home">
-      <h1 class="home-title" aria-label="FASCCA Chess">
-        <span class="word">${letters("FASCCA")}</span>
-        <span class="word">${letters("Chess")}</span>
-      </h1>
-
       <div class="home-main">
-        <a class="big-btn" href="#/computer">Играть с ботом</a>
-        <a class="big-btn" href="#/local">Игра на двоих</a>
+        <a class="big-btn" href="#/computer"><span class="big-title">Играть с ботом</span><span class="big-sub">Stockfish 11 и 19</span></a>
+        <a class="big-btn" href="#/local"><span class="big-title">Игра на двоих</span><span class="big-sub">за одним устройством</span></a>
       </div>
-
       <div class="home-side">
         <a class="preview" href="#/puzzles">
           <div class="preview-slot" id="pv-puzzle"></div>
@@ -49,6 +42,14 @@ function renderMenu() {
           <span class="preview-label">Дебюты</span>
         </a>
       </div>
+      <nav class="menu-grid" aria-label="Разделы">
+        <a class="menu-btn" href="#/puzzles">Задачи</a>
+        <a class="menu-btn" href="#/openings">Дебюты</a>
+        <a class="menu-btn" href="#/analysis">Анализ</a>
+        <a class="menu-btn" href="#/videos">Видео</a>
+        <a class="menu-btn" href="#/chat">Чат</a>
+        <a class="menu-btn" href="#/account">Аккаунт</a>
+      </nav>
     </section>`);
   view.append(wrap);
 
