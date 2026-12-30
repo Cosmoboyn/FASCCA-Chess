@@ -1,0 +1,70 @@
+[Event "?"]
+[Site "?"]
+[Date "2026.10.27"]
+[Round "?"]
+[White "Scandinavka"]
+[Black "Kratko"]
+[Result "1-0"]
+[ECO "B01"]
+[Annotator "Nikita"]
+[PlyCount "29"]
+[EventDate "2026.??.??"]
+[SourceVersionDate "2026.10.27"]
+
+{[%evp 0,29,18,17,46,46,54,54,85,56,66,48,31,46,57,37,59,90,66,34,4,42,33,48,
+58,56,82,60,58,46,55,52]} 1. e4 d5 2. exd5 Qxd5 (2... Nf6 3. d4 Nxd5 (3... Bg4
+4. Bb5+ Nbd7 (4... c6 5. dxc6 {[%csl Gd1]} Qa5+ (5... Bxd1 $4 6. c7+ $18 {
+[%cal Gb5e8,Gc7d8]}) 6. Nc3 Nxc6 (6... Bxd1 7. cxb7+ $18 {[%csl Gb5,Ge8][%cal
+Gc3b5,Ga5b5,Gb7a8,Gb5e8]}) 7. Nge2 {[%cal Gf2f3]} e6 (7... O-O-O {[%cal Gd8d4,
+Gc6d4]} 8. Bxc6 bxc6 9. h3 Bh5 10. O-O e5 11. Qd3 $1 exd4 12. Nxd4 $18 {
+[%csl Ga5,Gc5,Gc8,Gf5][%cal Gc6c5,Gd3f5,Gd3b5,Gd4b3]}) 8. O-O Bb4 {[%cal Gb4c3,
+Gf4d1]} 9. f3 Bh5 10. Be3 O-O 11. a3 $16) 5. Be2 Bf5 (5... Bxe2 6. Qxe2 Nxd5 7.
+c4 N5f6 8. Nf3 e6 9. O-O Bd6 10. Nc3 O-O 11. Bg5 $16 {[%csl Gg5][%cal Ga1d1,
+Gh2h3,Gf3e5,Gf2f4]}) 6. c4 $18 {[%cal Gd5e6,Gb1c3,Gg1f3,Ge1g1]}) 4. c4 {
+[%csl Gc4,Gd4]} Nb6 (4... Nb4 $2 5. a3 N4c6 6. d5 Ne5 7. Nc3 g6 8. Nf3 $1 {
+[%csl Gb4,Gc6,Gd5,Ge5,Gf3,Gf6,Gg1]} Nxf3+ 9. Qxf3 $16 {[%csl Gc3,Gd5][%cal
+Gc1g5,Ge1c1,Gh2h5,Gg7c3,Gf3c3]}) (4... Nf6 5. Nf3 g6 6. Be2 Bg7 7. O-O O-O 8.
+Nc3 c5 9. d5 e6 {[%csl Gd5]} 10. Be3 b6 {[%csl Gc5]} 11. Qd2 {[%csl Gd5][%cal
+Ga1d1,Ge3h6]} exd5 12. cxd5 Bb7 13. Rad1 a6 14. a4 $16 {[%csl Gb5,Gg4,Gg5,Gh6]
+[%cal Gb6b5,Gf1e1,Gh2h3,Gf6g4,Ge3h6,Ge3f4,Gd5d6,Ge2c4,Gc4f7]}) 5. Nf3 {[%csl
+Ge5]} Bg4 6. Be2 {[%csl Gb7,Gc4][%cal Gg4f3,Ge2f3,Gf3b7,Gd1a4,Ga4c4]} (6. c5 $1
+Bxf3 7. Qxf3 Nd5 8. Qb3 b6 9. Nc3 $18) 6... e6 7. O-O Be7 8. Nc3 c6 9. b3 {
+[%csl Gb3,Gc4]} O-O 10. h3 Bh5 11. Re1 $16 {[%csl Gc1,Ge3,Gf4][%cal Gd1d2,
+Ga1d1]}) 3. Nc3 Qa5 (3... Qd8 $2 4. d4 Nf6 5. Nf3 Bg4 (5... g6 6. Bf4 Bg7 7.
+Qd2 O-O 8. O-O-O c6 9. Bh6 Bg4 10. Be2 $16) 6. h3 {[%csl Gb7,Gg4][%cal Gg4f3,
+Gd1f3,Gd8d4,Gf3b7]} Bxf3 7. Qxf3 c6 (7... Nc6 $2 8. Bb5 $18 {[%cal Gb5e8,Gf3b7,
+Gd4d5]}) 8. Be3 $16 {[%csl Gc4,Gg5][%cal Ge1c1,Gg2g4,Gg4g5,Gf1d3,Gd3c4,Gc4f7,
+Gd3h7]}) (3... Qd6 $6 4. d4 Nf6 5. Nf3 a6 6. g3 Bg4 7. Bg2 Nc6 8. Bf4 Qe6+ (
+8... Qb4 9. h3 Qxb2 (9... Bxf3 10. Qxf3 Nxd4 (10... Qxd4 11. O-O e6 12. Rad1
+$16 {[%csl Gc7]}) 11. Qxb7 Qxb7 12. Bxb7 Ra7 13. O-O-O $18 {[%csl Gd4][%cal
+Gd1d4]}) 10. O-O Qxc3 11. hxg4 e6 12. Re1 {[%csl Gb7][%cal Ga1b1,Gb1b7]} Be7
+13. Rb1 O-O 14. Rxb7 $16 {[%csl Gc7][%cal Gf4d2,Gf6d5]}) 9. Be3 O-O-O 10. h3 $1
+{[%csl Gd4,Ge3,Gf3,Gg4,Gh3]} Bxf3 (10... Bh5 11. g4 Bg6 12. O-O $18 {[%cal
+Ge3a7,Gg2b7,Gf3g5,Gd4d5]}) 11. Qxf3 {[%csl Gd4,Gd7][%cal Gc6d4,Gf3b7]} Rxd4 (
+11... g6 $4 12. d5 $18 {[%csl Gc3,Gd5,Gf3,Gg2][%cal Gf6d5,Gc3d5]}) (11... Nxd4
+$4 12. Qxb7+ Kd7 13. O-O-O $18 {[%csl Gd4,Gd7][%cal Gd1d8]}) (11... Qc4 {
+[%csl Gd4][%cal Gc4f1]} 12. O-O-O e6 13. Kb1 Ba3 (13... Bb4 $2 14. Bf1 $18) 14.
+Rd3 {[%cal Gb2a3]} Nb4 (14... Bb4 15. b3 $18 {[%csl Gb5,Gc5,Gd5]}) (14... Be7
+15. a3 $18 {[%csl Gb4,Gb7,Gd4][%cal Gc6b4,Ge7b4,Gh1d1,Gf3b7]}) 15. Qxb7+ Kd7
+16. b3 Rb8 17. bxc4 Rxb7 18. Bxb7 Nxd3 19. Bxa6 $18) 12. O-O Rd8 13. Rfe1 {
+[%csl Ge6][%cal Ge3a7,Gg2b7,Ga1b1,Gb2b5]} Qc4 14. Bf1 {[%csl Ga4,Gb5,Gc5,Gd4,
+Gd5,Ge4,Ge6,Gf4,Gg4,Gh4]} Qb4 15. a3 Qxb2 {[%csl Gc3]} 16. Bc5 {[%csl Gc3]
+[%cal Gf3c3,Ga1b1]} e6 17. Rab1 {[%csl Gb2]} Qxc2 18. Bxf8 Rhxf8 19. Bxa6 {
+[%cal Ga6c8]} bxa6 20. Qxc6 $18 {[%csl Gc2,Gc3][%cal Gc6a6,Gc6b7,Ge1d1,Gc6a8]})
+4. Bc4 Nf6 5. d3 Bg4 (5... c6 6. Qe2 Bg4 7. f3 Bh5 8. g4 Bg6 9. f4 {[%csl Ge6]
+[%cal Gf4f5]} h6 10. f5 Bh7 11. Bd2 {[%cal Ge1c1,Gg1f3,Gh2h4,Gg4g5]} Nbd7 12.
+Nb5 $18 {[%cal Gb5d6,Gd2a5,Gd6f7,Ge2e8]}) (5... g6 6. Bd2 c6 (6... Bg7 7. Nd5
+$18 {[%csl Ga5,Gb4,Gb6,Gc5,Gc7,Gd2,Gg2][%cal Gd2b4,Gd5e7,Gc5c6,Gc4b5]} Qc5 8.
+Bb4 Qc6 9. Bb5 {[%csl Gb5,Gb6,Gc6,Gd6]} Nxd5 (9... Qxb5 10. Nxc7+ Kd8 11. Nxb5
+$18) 10. Bxc6+ Nxc6 11. Ba3 $18) 7. Nd5 Qd8 8. Nxf6+ exf6 9. Qe2+ Be7 10. Bh6
+$16 {[%csl Gf6,Gf7,Gf8,Gg7][%cal Ge1c1,Gg1f3,Ge1g1]}) 6. Nge2 e6 7. Bd2 {
+[%csl Gc3,Gd2]} c6 {[%csl Gd8][%cal Gc3d5,Ga5d8,Gd2a5,Gd5f6,Gd8f6]} (7... Nbd7
+8. h3 Bxe2 (8... Bh5 9. g4 Bg6 10. f4 {[%csl Ge5][%cal Gd7e5,Ge5c4,Ge5f3]}
+O-O-O 11. Ng3 {[%cal Gd1f3,Ge1c1]} h5 12. Qf3 hxg4 13. hxg4 Rxh1+ 14. Nxh1 $14)
+9. Qxe2 $14) (7... Qb6 8. f3 Bf5 9. g4 Bg6 10. h4 h6 11. Nf4 Bh7 12. Qe2 $16 {
+[%csl Gc3,Gc4,Gd2,Gd3,Ge2,Gf3,Gf4,Gg4,Gh4][%cal Ge1c1]}) 8. f3 Bf5 {[%cal
+Gc3d5,Gd5f6,Gd2c3,Gd1d2,Ge1c1,Gg2g4,Gh2h4]} 9. Nd5 (9. g4 Bg6 10. h4 h6 11. Nf4
+{[%csl Gg6]} Bh7 12. Qe2 $18 {[%cal Ge1c1,Gg4g5]}) 9... Qd8 10. Nxf6+ Qxf6 11.
+Bc3 Qd8 12. Qd2 {[%cal Gg2g4,Gh2h4,Gh4h5,Gc4f7,Gc3g7]} b5 13. Bb3 a5 14. a4 b4
+15. Bd4 $16 {[%cal Gd4e3,Ge1c1,Gg2g4,Gh2h4,Gh4h5]} 1-0
+
