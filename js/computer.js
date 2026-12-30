@@ -1,13 +1,13 @@
 // Раздел «Игра с компьютером»: Stockfish 11 / 16 / 19 прямо в браузере (WebAssembly, в Web Worker).
 import { Chess } from "./vendor/chess.js";
-import { html, createBoard, showFen, highlightSquares, loadState, saveState, $ } from "./common.js";
+import { Engine } from "./engine.js";
+import { html, createBoard, showFen, highlightSquares, loadState, saveState, createEvalBar, $ } from "./common.js";
 
 const PREFS_KEY = "fascca.computer.prefs";
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 const ENGINES = [
   { id: "sf19", name: "Stockfish 19", src: "engines/sf19/stockfish-19-lite-single.js", hint: "самый сильный" },
-  { id: "sf16", name: "Stockfish 16", src: "engines/sf16/stockfish-nnue-16-single.js", hint: "нейросетевая оценка, первая загрузка дольше" },
   { id: "sf11", name: "Stockfish 11", src: "engines/sf11/stockfish.js", hint: "классический, быстрый старт" },
 ];
 
@@ -18,71 +18,6 @@ const LEVELS = [
   { id: "hard", name: "Сильный", skill: 16, movetime: 1500 },
   { id: "max", name: "Максимум", skill: 20, movetime: 3000 },
 ];
-
-// Обёртка над UCI-движком в Web Worker
-class Engine {
-  constructor(src) {
-    this.worker = new Worker(src);
-    this.listeners = new Set();
-    this.worker.onmessage = (e) => {
-      const line = String(e.data);
-      for (const fn of [...this.listeners]) fn(line);
-    };
-    this.worker.onerror = () => {
-      for (const fn of [...this.listeners]) fn("__error__");
-    };
-  }
-
-  send(cmd) {
-    this.worker.postMessage(cmd);
-  }
-
-  waitFor(pattern, timeoutMs) {
-    return new Promise((resolve, reject) => {
-      let timer = null;
-      const fn = (line) => {
-        if (line === "__error__") {
-          clearTimeout(timer);
-          this.listeners.delete(fn);
-          reject(new Error("Движок не запустился. Проверьте, что сайт открыт через http(s), а не file://"));
-        } else if (pattern.test(line)) {
-          clearTimeout(timer);
-          this.listeners.delete(fn);
-          resolve(line);
-        }
-      };
-      if (timeoutMs) {
-        timer = setTimeout(() => {
-          this.listeners.delete(fn);
-          reject(new Error("Движок не отвечает"));
-        }, timeoutMs);
-      }
-      this.listeners.add(fn);
-    });
-  }
-
-  async init() {
-    this.send("uci");
-    await this.waitFor(/^uciok/, 120000);
-    this.send("isready");
-    await this.waitFor(/^readyok/, 120000);
-  }
-
-  // Возвращает ход в UCI-формате, например "e2e4" или "e7e8q"
-  async bestMove(fen, movetime, skill) {
-    this.send(`setoption name Skill Level value ${skill}`);
-    this.send(`position fen ${fen}`);
-    this.send(`go movetime ${movetime}`);
-    const line = await this.waitFor(/^bestmove/, movetime + 60000);
-    const uci = line.split(" ")[1];
-    return uci && uci !== "(none)" ? uci : null;
-  }
-
-  terminate() {
-    try { this.worker.terminate(); } catch { /* уже остановлен */ }
-    this.listeners.clear();
-  }
-}
 
 function uciToMove(chess, uci) {
   const m = { from: uci.slice(0, 2), to: uci.slice(2, 4) };
@@ -100,7 +35,7 @@ export async function renderComputer(view) {
         <p>Движок работает прямо в вашем браузере</p>
       </div>
       <div class="two-col">
-        <div id="board-slot"></div>
+        <div class="board-row"><div class="bar-slot"></div><div id="board-slot"></div></div>
         <div class="panel" style="display:grid; gap:14px">
           <div class="field">
             <label for="engine">Движок</label>
@@ -134,6 +69,7 @@ export async function renderComputer(view) {
     </section>`));
 
   const board = createBoard($("#board-slot", view), { draggable: false });
+  const bar = createEvalBar($(".bar-slot", view));
   const el = {
     engine: $("#engine", view),
     level: $("#level", view),
@@ -244,14 +180,26 @@ export async function renderComputer(view) {
         st.thinking = false;
         refreshBoard(true);
         showStatus();
+        updateBar();
       }
     }
+  }
+
+  // Оценка текущей позиции для шкалы (после хода компьютера, движок свободен)
+  async function updateBar() {
+    const gen = st.gen;
+    if (!st.engine || st.thinking) return;
+    try {
+      const r = await st.engine.evaluate(st.chess.fen(), 8);
+      if (gen === st.gen && st.alive) bar.set(r);
+    } catch { /* оценка необязательна */ }
   }
 
   function newGame() {
     st.gen++;
     st.thinking = false;
     st.chess.reset();
+    bar.reset();
     st.userColor = el.color.value;
     board.orientation = st.userColor === "w" ? "white" : "black";
     el.hintText.textContent = "";

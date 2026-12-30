@@ -57,3 +57,33 @@ export const PIECE_NAMES_RU = { p: "пешка", n: "конь", b: "слон", r
 export function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
+
+// Шкала оценки: вертикальная полоса, белая часть — перевес белых.
+export function createEvalBar(container) {
+  const bar = html(`
+    <div class="evalbar" aria-label="Оценка позиции">
+      <div class="eval-white"></div>
+      <span class="eval-text">0.0</span>
+    </div>`);
+  container.append(bar);
+  return {
+    el: bar,
+    set({ cp = 0, mate = null } = {}) {
+      let f;
+      let text;
+      if (mate !== null) {
+        f = mate > 0 ? 1 : 0;
+        text = `M${Math.abs(mate)}`;
+      } else {
+        f = 1 / (1 + Math.exp(-cp / 350));
+        const pawns = cp / 100;
+        text = (pawns >= 0 ? "+" : "") + pawns.toFixed(1);
+      }
+      bar.querySelector(".eval-white").style.height = `${Math.round(f * 100)}%`;
+      bar.querySelector(".eval-text").textContent = text;
+      bar.querySelector(".eval-text").classList.toggle("below", f >= 0.5);
+    },
+    reset() { this.set({ cp: 0 }); },
+    remove() { bar.remove(); },
+  };
+}

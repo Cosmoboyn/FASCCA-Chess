@@ -107,8 +107,25 @@ export async function renderPuzzles(view) {
         <p id="db-info">Загружаем базу…</p>
       </div>
       <div class="puzzle-layout">
+        <div class="puzzle-side puzzle-task">
+          <div class="panel">
+            <div class="stat-row">
+              <div class="stat"><b id="st-tried">${stats.tried}</b><span>задач начато</span></div>
+              <div class="stat"><b id="st-solved">${stats.solved}</b><span>решено без ошибок</span></div>
+            </div>
+            <p id="turn-line" style="margin:16px 0 4px"></p>
+            <p id="puzzle-meta" class="muted small" style="margin:0 0 10px"></p>
+            <p id="status" class="status-line" role="status"></p>
+            <div class="controls" style="margin-top:10px">
+              <button class="btn small" id="hint" disabled>Подсказка</button>
+              <button class="btn small" id="solution" disabled>Показать решение</button>
+              <button class="btn small primary task-next" id="next" disabled>Следующая задача</button>
+              <a class="btn small ghost" id="lichess" target="_blank" rel="noopener" hidden>Партия на lichess ↗</a>
+            </div>
+          </div>
+        </div>
         <div id="board-slot"></div>
-        <div class="puzzle-side">
+        <div class="puzzle-side puzzle-filters">
           <div class="panel">
             <div class="field">
               <span class="label">Рейтинг задачи</span>
@@ -123,26 +140,11 @@ export async function renderPuzzles(view) {
               <div class="chips" id="theme-chips"></div>
             </div>
             <div class="controls" style="margin-top:16px">
-              <button class="btn primary" id="next" disabled>Случайная задача</button>
               <button class="btn ghost" id="reset">Сбросить фильтры</button>
             </div>
             <p class="muted small" id="match-count" style="margin:12px 0 0"></p>
           </div>
 
-          <div class="panel">
-            <div class="stat-row">
-              <div class="stat"><b id="st-tried">${stats.tried}</b><span>задач начато</span></div>
-              <div class="stat"><b id="st-solved">${stats.solved}</b><span>решено без ошибок</span></div>
-            </div>
-            <p id="turn-line" style="margin:16px 0 4px"></p>
-            <p id="puzzle-meta" class="muted small" style="margin:0 0 10px"></p>
-            <p id="status" class="status-line" role="status"></p>
-            <div class="controls" style="margin-top:10px">
-              <button class="btn small" id="hint" disabled>Подсказка</button>
-              <button class="btn small" id="solution" disabled>Показать решение</button>
-              <a class="btn small ghost" id="lichess" target="_blank" rel="noopener" hidden>Партия на lichess ↗</a>
-            </div>
-          </div>
         </div>
       </div>
     </section>`));
@@ -190,7 +192,13 @@ export async function renderPuzzles(view) {
   function refreshCount() {
     const n = st.matches.length;
     el.count.textContent = `Подходящих задач: ${n.toLocaleString("ru-RU")}`;
-    el.next.disabled = n === 0;
+  }
+
+  // Фильтры меняют список, но текущую нерешённую задачу не заменяют
+  function filtersChanged() {
+    filterMatches();
+    if (!st.cur || st.cur.done) nextPuzzle();
+    else setStatus("Новые фильтры применятся к следующей задаче.");
   }
 
   function filterMatches() {
@@ -217,6 +225,7 @@ export async function renderPuzzles(view) {
     c.done = true;
     el.hint.disabled = true;
     el.solution.disabled = true;
+    el.next.disabled = false;
     if (c.mistakes === 0 && !c.revealed) bumpStats("solved");
     setStatus(c.revealed ? "Решение показано." : "Задача решена! ✓", c.revealed ? "" : "ok");
     el.next.textContent = "Следующая задача";
@@ -256,7 +265,7 @@ export async function renderPuzzles(view) {
     if (p.url) el.lichess.href = p.url;
     el.hint.disabled = false;
     el.solution.disabled = false;
-    el.next.textContent = "Следующая задача";
+    el.next.disabled = true; // пока задача не решена, следующую открыть нельзя
     updateTurn();
     setStatus("Найдите лучший ход.");
     bumpStats("tried");
@@ -346,17 +355,18 @@ export async function renderPuzzles(view) {
     finishSolved();
   });
 
-  el.next.addEventListener("click", nextPuzzle);
+  el.next.addEventListener("click", () => {
+    if (st.cur && !st.cur.done) return;
+    nextPuzzle();
+  });
 
   el.rmin.addEventListener("change", () => {
     st.min = Number(el.rmin.value) || 0;
-    filterMatches();
-    nextPuzzle();
+    filtersChanged();
   });
   el.rmax.addEventListener("change", () => {
     st.max = Number(el.rmax.value) || 3500;
-    filterMatches();
-    nextPuzzle();
+    filtersChanged();
   });
 
   el.reset.addEventListener("click", () => {
@@ -364,8 +374,7 @@ export async function renderPuzzles(view) {
     el.rmin.value = st.min; el.rmax.value = st.max;
     st.themes.clear();
     el.chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", "false"));
-    filterMatches();
-    nextPuzzle();
+    filtersChanged();
   });
 
   // ----- загрузка -----
@@ -381,8 +390,7 @@ export async function renderPuzzles(view) {
         const on = !st.themes.has(t);
         on ? st.themes.add(t) : st.themes.delete(t);
         b.setAttribute("aria-pressed", String(on));
-        filterMatches();
-        nextPuzzle();
+        filtersChanged();
       });
       el.chips.append(b);
     }
@@ -400,4 +408,13 @@ export async function renderPuzzles(view) {
       board.remove();
     },
   };
+}
+
+// Для превью на главной: случайная задача в позиции после первого хода соперника
+export async function randomPuzzlePreview() {
+  const db = await loadDb();
+  const p = db[Math.floor(Math.random() * db.length)];
+  const chess = new Chess(p.fen);
+  playUci(chess, p.moves.split(" ")[0]);
+  return { fen: chess.fen(), orientation: chess.turn() === "w" ? "white" : "black" };
 }

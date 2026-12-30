@@ -1,48 +1,78 @@
-// Маршрутизация по хешу и главное меню.
+// Маршрутизация по хешу и главный экран.
 import { $, html, createBoard, showFen } from "./common.js";
-import { renderPuzzles } from "./puzzles.js";
+import { renderPuzzles, randomPuzzlePreview } from "./puzzles.js";
 import { renderComputer } from "./computer.js";
-import { renderOpenings } from "./openings.js";
+import { renderOpenings, randomOpeningPreview } from "./openings.js";
 import { renderVideos } from "./videos.js";
+import { renderLocal } from "./local.js";
+import { initTheme } from "./theme.js";
 
 const view = $("#view");
-let current = { cleanup: null };
+let current = { cleanup() {} };
 
 const ROUTES = {
   puzzles: renderPuzzles,
   computer: renderComputer,
   openings: renderOpenings,
   videos: renderVideos,
+  local: renderLocal,
 };
 
-const ICONS = {
-  puzzles: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.2l5-.7z"/></svg>`,
-  computer: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>`,
-  openings: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 7h6M9 11h6"/></svg>`,
-  videos: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z"/></svg>`,
-};
-
+// Главный экран: слева вертикальное название, в центре два больших выбора,
+// справа превью задачи и дебюта на 10-м ходу.
 function renderMenu() {
+  const letters = (word) => word.split("").map((c) => `<span>${c}</span>`).join("");
   const wrap = html(`
-    <section>
-      <div class="hero">
-        <div>
-          <h1>Шахматы <span>FASCCA</span></h1>
-          <p>Задачи для тренировки, партия с компьютером, видео и база дебютов — всё в одном месте.</p>
-        </div>
-        <div id="hero-board"></div>
+    <section class="home">
+      <h1 class="home-title" aria-label="FASCCA Chess">
+        <span class="word">${letters("FASCCA")}</span>
+        <span class="word">${letters("Chess")}</span>
+      </h1>
+
+      <div class="home-main">
+        <a class="big-btn" href="#/computer">Играть с ботом</a>
+        <a class="big-btn" href="#/local">Игра на двоих</a>
       </div>
-      <div class="tiles">
-        <a class="tile" href="#/puzzles">${ICONS.puzzles}<h2>Задачи</h2><p>Тактика из базы Lichess: фильтр по теме и сложности.</p><span class="go">Открыть →</span></a>
-        <a class="tile" href="#/computer">${ICONS.computer}<h2>Игра с компьютером</h2><p>Stockfish 11, 16 или 19. Выберите уровень и цвет.</p><span class="go">Играть →</span></a>
-        <a class="tile" href="#/openings">${ICONS.openings}<h2>Дебюты</h2><p>Партии из подготовки: смотрите ходы, комментарии и идеи.</p><span class="go">Смотреть →</span></a>
-        <a class="tile" href="#/videos">${ICONS.videos}<h2>Видео</h2><p>Разборы и лекции, которые подготовил тренер.</p><span class="go">Смотреть →</span></a>
+
+      <div class="home-side">
+        <a class="preview" href="#/puzzles">
+          <div class="preview-slot" id="pv-puzzle"></div>
+          <span class="preview-label">Задачи</span>
+        </a>
+        <a class="preview" href="#/openings">
+          <div class="preview-slot" id="pv-opening"></div>
+          <span class="preview-label">Дебюты</span>
+        </a>
       </div>
     </section>`);
   view.append(wrap);
-  const board = createBoard($("#hero-board", wrap), { orientation: "white", draggable: false });
-  showFen(board, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", false);
-  return { cleanup() { board.remove(); } };
+
+  const boards = [];
+  let alive = true;
+
+  const mount = (slotId, load) => {
+    const slot = $(slotId, wrap);
+    load()
+      .then(({ fen, orientation }) => {
+        if (!alive) return;
+        const board = createBoard(slot, { orientation, draggable: false });
+        board.classList.add("preview-board");
+        showFen(board, fen, false);
+        boards.push(board);
+      })
+      .catch(() => {
+        slot.innerHTML = `<div class="preview-empty">Нет данных</div>`;
+      });
+  };
+  mount("#pv-puzzle", randomPuzzlePreview);
+  mount("#pv-opening", () => randomOpeningPreview(10));
+
+  return {
+    cleanup() {
+      alive = false;
+      boards.forEach((b) => b.remove());
+    },
+  };
 }
 
 function setActiveNav(name) {
@@ -70,5 +100,6 @@ async function route() {
   window.scrollTo(0, 0);
 }
 
+initTheme();
 window.addEventListener("hashchange", route);
 route();
