@@ -70,7 +70,8 @@ const AUTH_ERRORS = {
 export const errorText = (err) => {
   if (err.message === "NOT_CONFIGURED") return "Аккаунты ещё не подключены: нужно настроить Firebase (см. README).";
   if (err.code === "permission-denied") return "Нет доступа к базе. Проверьте правила Firestore (см. README).";
-  return AUTH_ERRORS[err.code] || err.message || String(err);
+  console.error("FASCCA:", err);
+  return AUTH_ERRORS[err.code] || err.message || err.code || `Неизвестная ошибка: ${String(err) || "см. консоль (F12)"}`;
 };
 
 // Текущий пользователь (для шапки)
@@ -145,6 +146,11 @@ export async function searchAccounts(text) {
   return snap.docs.map((d) => ({ key: d.id, name: d.data().name || d.id }));
 }
 
+// ---------- роли ----------
+export const ROLE_NAMES = { admin: "Админ", moderator: "Модератор" };
+export const roleBadge = (role) =>
+  ROLE_NAMES[role] ? `<span class="role-badge ${role}">${ROLE_NAMES[role]}</span>` : "";
+
 // ---------- страница аккаунта ----------
 
 export async function renderAccount(view, parts = []) {
@@ -198,28 +204,40 @@ export async function renderAccount(view, parts = []) {
   };
 
   const drawProfile = async (me, targetKey) => {
-    const nameSnap = await F.getDoc(F.doc(db, "usernames", targetKey));
-    if (!alive) return;
-    if (!nameSnap.exists()) {
-      box.innerHTML = `<div class="empty">Игрок «${esc(targetKey)}» не найден. <a href="#/search">Поиск игроков</a></div>`;
-      return;
+    // Свой аккаунт открываем сразу по данным входа, без поиска по имени
+    const isSelf = !!me && me.displayName?.toLowerCase() === targetKey;
+    let uid;
+    let nameFallback;
+    if (isSelf) {
+      uid = me.uid;
+      nameFallback = me.displayName;
+    } else {
+      const nameSnap = await F.getDoc(F.doc(db, "usernames", targetKey));
+      if (!alive) return;
+      if (!nameSnap.exists()) {
+        box.innerHTML = `<div class="empty">Игрок «${esc(targetKey)}» не найден. <a href="#/search">Поиск игроков</a></div>`;
+        return;
+      }
+      uid = nameSnap.data().uid;
+      nameFallback = nameSnap.data().name || targetKey;
     }
-    const uid = nameSnap.data().uid;
     const isOwner = !!me && me.uid === uid;
     const solvesCol = F.collection(db, "users", uid, "solves");
     const since = F.Timestamp.fromDate(new Date(Date.now() - 2 * 24 * 3600 * 1000));
     // Все запросы идут одновременно, а не по очереди
-    const [profileSnap, allSnap, recentSnap] = await Promise.all([
+    const [profileSnap, allSnap, recentSnap, meSnap] = await Promise.all([
       F.getDoc(F.doc(db, "users", uid)),
-      F.getDocs(F.query(solvesCol, F.orderBy("ts", "asc"), F.limitToLast(300))),
+      F.getDocs(F.query(solvesCol, F.orderBy("ts", "asc"), F.limitToLast(100))),
       F.getDocs(F.query(solvesCol, F.where("ts", ">=", since), F.orderBy("ts", "desc"))),
+      me ? F.getDoc(F.doc(db, "users", me.uid)) : Promise.resolve(null),
     ]);
     if (!alive) return;
     const profile = profileSnap.data() || {};
+    const viewerRole = meSnap?.data()?.role || null;
     const solves = allSnap.docs.map((d) => d.data());
     const recent = recentSnap.docs.map((d) => d.data());
 
-    const name = profile.name || nameSnap.data().name || targetKey;
+    const name = profile.name || nameFallback || targetKey;
     const rating = typeof profile.rating === "number" ? profile.rating : START_RATING;
     const clean = solves.filter((s) => s.score === 1).length;
 
@@ -227,7 +245,7 @@ export async function renderAccount(view, parts = []) {
       <div class="acc-head">
         <div class="avatar">${profile.avatar ? `<img src="${esc(profile.avatar)}" alt="">` : esc(name.slice(0, 1).toUpperCase())}</div>
         <div class="acc-id">
-          <h1>${esc(name)}</h1>
+          <h1>${esc(name)}${roleBadge(profile.role)}</h1>
           <div class="acc-rating"><b>${rating}</b> <span class="muted">рейтинг</span></div>
           ${profile.fide ? `<div class="muted small">Рейтинг ФИДЕ: ${esc(profile.fide)}</div>` : ""}
           <div class="muted small">Решено задач: ${solves.length} · без ошибок: ${clean}</div>
@@ -248,7 +266,7 @@ export async function renderAccount(view, parts = []) {
         ${recent.length ? `<div class="solve-list">${recent.map(solveRow).join("")}</div>` : `<p class="muted">За последние два дня задач не решали.</p>`}
       </div>
 
-      ${isOwner ? `
+      ${isOwner || viewerRole === "admin" ? `
       <div class="panel stack" id="edit">
         <h2>Профиль</h2>
         <form id="fide-form" class="stack">
@@ -273,8 +291,8 @@ export async function renderAccount(view, parts = []) {
         <div id="theme-slot"></div>
       </div>` : ""}`;
 
-    if (isOwner) {
-      $("#logout", box).addEventListener("click", () => logout());
+    if (isOwner || viewerRole === "admin") {
+      $("#logout", box)?.addEventListener("click", () => logout());
       $("#theme-slot", box).append(themePicker());
       $("#fide-form", box).addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -389,6 +407,7 @@ export async function renderChat(view) {
   view.append(html(`
     <section class="chat">
       <div class="page-title"><h1>Чат</h1><p id="who"></p></div>
+      <div id="reports-box"></div>
       <div class="panel chat-box">
         <div id="list" class="chat-list"><div class="loading">Загружаем сообщения…</div></div>
         <form id="send" class="chat-form">
@@ -403,6 +422,7 @@ export async function renderChat(view) {
   const go = $("#go", view);
   const hint = $("#hint", view);
   const who = $("#who", view);
+  const reportsBox = $("#reports-box", view);
 
   const setHint = (text, cls = "bad") => { hint.textContent = text; hint.className = "status-line " + cls; };
 
@@ -423,22 +443,48 @@ export async function renderChat(view) {
   const { A, F, auth, db } = fb;
   let alive = true;
   let user = null;
+  let myRole = null;
+  let lastRows = [];
+  let unsubReports = null;
+  const roleCache = new Map();
+  const roleFor = (uid) => {
+    if (!roleCache.has(uid)) {
+      roleCache.set(uid, F.getDoc(F.doc(db, "users", uid)).then((s) => s.data()?.role || null).catch(() => null));
+    }
+    return roleCache.get(uid);
+  };
+  const canModerate = () => myRole === "admin" || myRole === "moderator";
+
+  async function paint() {
+    const uids = [...new Set(lastRows.map((r) => r.uid).filter(Boolean))];
+    const pairs = await Promise.all(uids.map(async (u) => [u, await roleFor(u)]));
+    if (!alive) return;
+    const roles = Object.fromEntries(pairs);
+    list.innerHTML = lastRows.length
+      ? lastRows.map((m) => `
+          <div class="msg">
+            <div class="msg-head">
+              <a href="#/account/${esc(String(m.name || "").toLowerCase())}"><b>${esc(m.name || "?")}</b></a>
+              ${roleBadge(roles[m.uid])}
+              <span class="muted small">${time(m.createdAt)}</span>
+              <span class="msg-actions">
+                ${user && m.uid !== user.uid ? `<button class="link-btn" type="button" data-report="${esc(m.id)}">Пожаловаться</button>` : ""}
+                ${canModerate() ? `<button class="link-btn danger" type="button" data-del="${esc(m.id)}">Удалить</button>` : ""}
+              </span>
+            </div>
+            <div>${esc(m.text)}</div>
+          </div>`).join("")
+      : `<div class="muted">Сообщений пока нет</div>`;
+    list.scrollTop = list.scrollHeight;
+  }
 
   const q = F.query(F.collection(db, "messages"), F.orderBy("createdAt", "desc"), F.limit(100));
   const unsubMsgs = F.onSnapshot(
     q,
     (snap) => {
       if (!alive) return;
-      const rows = snap.docs.map((d) => d.data()).reverse();
-      list.innerHTML = rows.length
-        ? rows.map((m) => `
-            <div class="msg">
-              <div class="msg-head"><a href="#/account/${esc(String(m.name || "").toLowerCase())}"><b>${esc(m.name || "?")}</b></a>
-              <span class="muted small">${time(m.createdAt)}</span></div>
-              <div>${esc(m.text)}</div>
-            </div>`).join("")
-        : `<div class="muted">Сообщений пока нет</div>`;
-      list.scrollTop = list.scrollHeight;
+      lastRows = snap.docs.map((d) => ({ id: d.id, ...d.data() })).reverse();
+      paint();
     },
     (err) => {
       list.innerHTML = `<div class="muted">Сообщения не загрузились.</div>`;
@@ -446,15 +492,90 @@ export async function renderChat(view) {
     }
   );
 
+  function renderReports() {
+    if (unsubReports) { unsubReports(); unsubReports = null; }
+    reportsBox.innerHTML = "";
+    if (!canModerate()) return;
+    unsubReports = F.onSnapshot(
+      F.query(F.collection(db, "reports"), F.orderBy("ts", "desc"), F.limit(50)),
+      (snap) => {
+        if (!alive) return;
+        const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        reportsBox.innerHTML = `
+          <div class="panel reports">
+            <h2>Жалобы: ${rows.length}</h2>
+            ${rows.length ? rows.map((r) => `
+              <div class="report">
+                <div><b>${esc(r.author || "?")}</b>: ${esc(r.text || "(сообщение уже удалено)")}</div>
+                <div class="controls">
+                  ${r.msgId ? `<button class="btn small danger" type="button" data-rdel="${esc(r.msgId)}" data-rid="${esc(r.id)}">Удалить сообщение</button>` : ""}
+                  <button class="btn small ghost" type="button" data-rid="${esc(r.id)}">Закрыть жалобу</button>
+                </div>
+              </div>`).join("") : `<p class="muted small">Жалоб нет</p>`}
+          </div>`;
+      },
+      (err) => { reportsBox.innerHTML = `<p class="status-line bad">${esc(errorText(err))}</p>`; }
+    );
+  }
+
+  list.addEventListener("click", async (e) => {
+    const del = e.target.closest("[data-del]");
+    const rep = e.target.closest("[data-report]");
+    try {
+      if (del && confirm("Удалить сообщение?")) {
+        await F.deleteDoc(F.doc(db, "messages", del.dataset.del));
+      }
+      if (rep && user) {
+        const m = lastRows.find((r) => r.id === rep.dataset.report);
+        await F.addDoc(F.collection(db, "reports"), {
+          msgId: rep.dataset.report,
+          text: m?.text || "",
+          author: m?.name || "",
+          from: user.uid,
+          ts: F.serverTimestamp(),
+        });
+        setHint("Жалоба отправлена", "ok");
+      }
+    } catch (err) {
+      setHint(errorText(err));
+    }
+  });
+
+  reportsBox.addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-rid]");
+    if (!b) return;
+    try {
+      if (b.dataset.rdel) await F.deleteDoc(F.doc(db, "messages", b.dataset.rdel));
+      await F.deleteDoc(F.doc(db, "reports", b.dataset.rid));
+    } catch (err) {
+      setHint(errorText(err));
+    }
+  });
+
   const state = () => {
     input.disabled = !user;
     go.disabled = !user;
-    who.textContent = user ? `Вы пишете как ${user.displayName}` : "Писать могут только зарегистрированные";
-    if (user) setHint("", "");
-    else setHint("Чтобы писать, войдите или зарегистрируйтесь на странице «Аккаунт».", "");
+    who.textContent = user
+      ? `Вы пишете как ${user.displayName}${myRole ? ` · ${ROLE_NAMES[myRole]}` : ""}`
+      : "Писать могут только зарегистрированные";
+    setHint(user ? "" : "Чтобы писать, войдите или зарегистрируйтесь на странице «Аккаунт».", "");
   };
 
-  const unsubAuth = A.onAuthStateChanged(auth, (u) => { user = u; if (alive) state(); });
+  const unsubAuth = A.onAuthStateChanged(auth, async (u) => {
+    user = u;
+    myRole = null;
+    if (u) {
+      try {
+        myRole = (await F.getDoc(F.doc(db, "users", u.uid))).data()?.role || null;
+      } catch {
+        myRole = null;
+      }
+    }
+    if (!alive) return;
+    state();
+    renderReports();
+    paint();
+  });
 
   $("#send", view).addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -482,6 +603,7 @@ export async function renderChat(view) {
       alive = false;
       unsubMsgs();
       unsubAuth();
+      if (unsubReports) unsubReports();
     },
   };
 }

@@ -2,6 +2,7 @@
 import { $, html, createBoard, showFen } from "./common.js";
 import { renderPuzzles, renderThemes, randomPuzzlePreview } from "./puzzles.js";
 import { renderSearch } from "./search.js";
+import { renderNewGame } from "./newgame.js";
 import { renderComputer } from "./computer.js";
 import { renderOpenings, randomOpeningPreview } from "./openings.js";
 import { renderVideos } from "./videos.js";
@@ -17,6 +18,7 @@ const ROUTES = {
   puzzles: renderPuzzles,
   themes: renderThemes,
   search: renderSearch,
+  newgame: renderNewGame,
   computer: renderComputer,
   openings: renderOpenings,
   videos: renderVideos,
@@ -51,6 +53,7 @@ function renderMenu() {
         <a class="menu-btn" href="#/analysis">Анализ</a>
         <a class="menu-btn" href="#/videos">Видео</a>
         <a class="menu-btn" href="#/chat">Чат</a>
+        <a class="menu-btn" href="#/newgame">Новая партия</a>
         <a class="menu-btn" href="#/search">Поиск</a>
         <a class="menu-btn" href="#/account">Аккаунт</a>
       </nav>
