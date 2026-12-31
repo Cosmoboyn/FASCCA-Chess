@@ -1,8 +1,8 @@
-// Раздел «Видео»: список из data/videos.json, ролики YouTube встраиваются через iframe.
+// Раздел «Видео»: список из data/videos.json. Ролики Rutube (или YouTube) встраиваются через iframe.
 import { html, $ } from "./common.js";
 
 let listPromise = null;
-function loadVideos() {
+export function loadVideos() {
   if (!listPromise) {
     listPromise = fetch("data/videos.json", { cache: "no-cache" })
       .then((r) => {
@@ -17,12 +17,12 @@ function loadVideos() {
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// Принимает и 11-символьный ID, и обычную ссылку youtube.com / youtu.be
-export function youtubeId(value) {
-  const s = String(value || "").trim();
-  if (/^[\w-]{11}$/.test(s)) return s;
-  const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);
-  return m ? m[1] : null;
+// Принимает 11-символьный ID YouTube, ссылку YouTube или ссылку/ID Rutube
+export function embedUrl(v) {
+  if (v.rutube) return `https://rutube.ru/play/embed/${encodeURIComponent(v.rutube)}`;
+  const s = String(v.youtube || v.url || v.id || "").trim();
+  const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/) || s.match(/^([\w-]{11})$/);
+  return m ? `https://www.youtube-nocookie.com/embed/${m[1]}` : null;
 }
 
 export async function renderVideos(view) {
@@ -30,7 +30,7 @@ export async function renderVideos(view) {
     <section>
       <div class="page-title">
         <h1>Видео</h1>
-        <p id="sub">Разборы и лекции</p>
+        <p>Разборы дебютов, тактики и эндшпиля на русском</p>
       </div>
       <div id="content"><div class="loading">Загружаем список…</div></div>
     </section>`));
@@ -44,16 +44,9 @@ export async function renderVideos(view) {
     return { cleanup() {} };
   }
 
-  const valid = items
-    .map((v) => ({ ...v, id: youtubeId(v.youtube || v.url || v.id) }))
-    .filter((v) => v.id);
-
+  const valid = items.map((v) => ({ ...v, src: embedUrl(v) })).filter((v) => v.src);
   if (!valid.length) {
-    content.innerHTML = `
-      <div class="empty">
-        Видео пока не добавлены.<br>
-        <span class="small">Тренер может добавить ссылки YouTube в файл <code>data/videos.json</code>.</span>
-      </div>`;
+    content.innerHTML = `<div class="empty">Видео пока не добавлены.</div>`;
     return { cleanup() {} };
   }
 
@@ -62,10 +55,8 @@ export async function renderVideos(view) {
       (v) => `
       <article class="video-card">
         <div class="ratio">
-          <iframe src="https://www.youtube-nocookie.com/embed/${esc(v.id)}" title="${esc(v.title)}"
-            loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowfullscreen></iframe>
+          <iframe src="${esc(v.src)}" title="${esc(v.title)}" loading="lazy"
+            allow="autoplay; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe>
         </div>
         <div class="body">
           <h3>${esc(v.title || "Видео")}</h3>

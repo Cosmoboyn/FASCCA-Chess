@@ -1,19 +1,22 @@
 // Маршрутизация по хешу и главный экран.
 import { $, html, createBoard, showFen } from "./common.js";
-import { renderPuzzles, randomPuzzlePreview } from "./puzzles.js";
+import { renderPuzzles, renderThemes, randomPuzzlePreview } from "./puzzles.js";
+import { renderSearch } from "./search.js";
 import { renderComputer } from "./computer.js";
 import { renderOpenings, randomOpeningPreview } from "./openings.js";
 import { renderVideos } from "./videos.js";
 import { renderLocal } from "./local.js";
 import { initTheme } from "./theme.js";
 import { renderAnalysis } from "./analysis.js";
-import { renderAccount, renderChat, watchUser } from "./community.js";
+import { renderAccount, renderChat, watchUser, isConfigured } from "./community.js";
 
 const view = $("#view");
 let current = { cleanup() {} };
 
 const ROUTES = {
   puzzles: renderPuzzles,
+  themes: renderThemes,
+  search: renderSearch,
   computer: renderComputer,
   openings: renderOpenings,
   videos: renderVideos,
@@ -48,6 +51,7 @@ function renderMenu() {
         <a class="menu-btn" href="#/analysis">Анализ</a>
         <a class="menu-btn" href="#/videos">Видео</a>
         <a class="menu-btn" href="#/chat">Чат</a>
+        <a class="menu-btn" href="#/search">Поиск</a>
         <a class="menu-btn" href="#/account">Аккаунт</a>
       </nav>
     </section>`);
@@ -108,11 +112,12 @@ async function route() {
 
 initTheme();
 
-// Ссылка «Войти» или имя пользователя в шапке
+// Справа в шапке: «Вход» или имя пользователя. Ведёт на страницу аккаунта.
 function initAccountLink() {
-  const nav = document.querySelector(".nav");
-  const link = html(`<a href="#/account" data-nav="account">Вход</a>`);
-  nav.append(link);
+  const topbar = document.querySelector(".topbar");
+  const link = html(`<a class="acct-link" href="#/account" data-nav="account">Вход</a>`);
+  topbar.append(link);
+  if (!isConfigured()) return;
   watchUser((u) => {
     link.textContent = u ? u.displayName || "Аккаунт" : "Вход";
   }).catch(() => {});

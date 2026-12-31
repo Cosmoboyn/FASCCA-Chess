@@ -1,5 +1,5 @@
 rules_version = '2';
-// Правила безопасности для Firestore. Вставьте в Firebase console → Firestore → Rules.
+// Правила безопасности для Firestore. Вставьте в Firebase console → Firestore → Rules и нажмите Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -10,6 +10,22 @@ service cloud.firestore {
                     && request.resource.data.uid == request.auth.uid
                     && !exists(/databases/$(database)/documents/usernames/$(name));
       allow update, delete: if false;
+    }
+
+    // Профиль: видеть может любой, менять — только владелец
+    match /users/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+
+      // История решённых задач: видна всем, пишет только владелец
+      match /solves/{id} {
+        allow read: if true;
+        allow create: if request.auth != null
+                      && request.auth.uid == uid
+                      && request.resource.data.ts == request.time;
+        allow update, delete: if false;
+      }
     }
 
     // Чат: читать может любой, писать — только залогиненные

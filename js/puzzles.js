@@ -1,9 +1,9 @@
 // Раздел «Задачи»: тактика, фильтр по рейтингу и темам.
 import { Chess } from "./vendor/chess.js";
 import { html, createBoard, showFen, highlightSquares, loadState, saveState, sleep, $ } from "./common.js";
+import { subscribeMe, recordSolve, isConfigured } from "./community.js";
 
 const STATS_KEY = "fascca.puzzles.stats";
-const PRESET_TOPS = 28; // сколько тем показывать как кнопки
 
 const THEME_RU = {
   mate: "Мат", mateIn1: "Мат в 1", mateIn2: "Мат в 2", mateIn3: "Мат в 3", mateIn4: "Мат в 4", mateIn5: "Мат в 5",
@@ -24,6 +24,7 @@ const THEME_RU = {
   superGM: "Партия сильнейших",
 };
 const themeName = (t) => THEME_RU[t] || t;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ---------- база задач ----------
 
@@ -85,19 +86,26 @@ function playUci(chess, uci) {
   return chess.move(move);
 }
 
-// ---------- страница ----------
+// Очки за задачу: 1 — решил сразу, 0.5 — с ошибками, 0 — показал решение
+const scoreOf = (c) => (c.revealed ? 0 : c.mistakes === 0 ? 1 : 0.5);
 
-export async function renderPuzzles(view) {
+// ---------- страница задач ----------
+
+export async function renderPuzzles(view, parts = []) {
   const stats = loadState(STATS_KEY, { tried: 0, solved: 0 });
+  const routeTheme = parts[0] === "t" && parts[1] ? decodeURIComponent(parts[1]) : null;
+  const routeId = parts[0] && parts[0] !== "t" ? decodeURIComponent(parts[0]) : null;
   const st = {
     alive: true,
     db: null,
     matches: [],
-    themes: new Set(),
+    theme: routeTheme,
     min: 400,
     max: 3200,
     cur: null,   // текущая задача
     busy: false, // идёт ход соперника / показ решения
+    me: null,    // рейтинг вошедшего пользователя
+    log: [],     // решённые в этой сессии
   };
 
   view.append(html(`
@@ -109,42 +117,44 @@ export async function renderPuzzles(view) {
       <div class="puzzle-layout">
         <div class="puzzle-side puzzle-task">
           <div class="panel">
-            <div class="stat-row">
-              <div class="stat"><b id="st-tried">${stats.tried}</b><span>задач начато</span></div>
-              <div class="stat"><b id="st-solved">${stats.solved}</b><span>решено без ошибок</span></div>
-            </div>
-            <p id="turn-line" style="margin:16px 0 4px"></p>
+            <div id="my-rating" class="rating-line"></div>
+            <p id="turn-line" style="margin:12px 0 4px"></p>
             <p id="puzzle-meta" class="muted small" style="margin:0 0 10px"></p>
             <p id="status" class="status-line" role="status"></p>
             <div class="controls" style="margin-top:10px">
               <button class="btn small" id="hint" disabled>Подсказка</button>
               <button class="btn small" id="solution" disabled>Показать решение</button>
               <button class="btn small primary task-next" id="next" disabled>Следующая задача</button>
-              <a class="btn small ghost" id="lichess" target="_blank" rel="noopener" hidden>Партия ↗</a>
+            </div>
+            <div class="controls" style="margin-top:10px">
+              <a class="btn small ghost" id="game-link" target="_blank" rel="noopener" hidden>Партия ↗</a>
             </div>
           </div>
         </div>
-        <div id="board-slot"></div>
+        <div class="puzzle-center">
+          <div id="board-slot"></div>
+          <div class="panel solve-panel">
+            <h2>Решённые в этой сессии</h2>
+            <div id="log" class="solve-list"><p class="muted small" style="margin:0">Пока ничего. Решённые задачи появятся здесь.</p></div>
+          </div>
+        </div>
         <div class="puzzle-side puzzle-filters">
           <div class="panel">
-            <div class="field">
+            <span class="label">Тема</span>
+            <p id="theme-now" style="margin:4px 0 10px"></p>
+            <div class="controls">
+              <a class="btn small" href="#/themes">Выбрать тему</a>
+            </div>
+            <div class="field" style="margin-top:16px">
               <span class="label">Рейтинг задачи</span>
-              <div style="display:flex; gap:8px; align-items:center">
+              <div class="row-gap">
                 <input class="input" id="rmin" type="number" min="0" max="3500" step="50" value="${st.min}" aria-label="Рейтинг от">
                 <span class="muted">—</span>
                 <input class="input" id="rmax" type="number" min="0" max="3500" step="50" value="${st.max}" aria-label="Рейтинг до">
               </div>
             </div>
-            <div class="field" style="margin-top:14px">
-              <span class="label">Темы (нужны все выбранные)</span>
-              <div class="chips" id="theme-chips"></div>
-            </div>
-            <div class="controls" style="margin-top:16px">
-              <button class="btn ghost" id="reset">Сбросить фильтры</button>
-            </div>
             <p class="muted small" id="match-count" style="margin:12px 0 0"></p>
           </div>
-
         </div>
       </div>
     </section>`));
@@ -154,18 +164,17 @@ export async function renderPuzzles(view) {
     info: $("#db-info", view),
     rmin: $("#rmin", view),
     rmax: $("#rmax", view),
-    chips: $("#theme-chips", view),
+    themeNow: $("#theme-now", view),
+    myRating: $("#my-rating", view),
     next: $("#next", view),
-    reset: $("#reset", view),
     count: $("#match-count", view),
     turn: $("#turn-line", view),
     meta: $("#puzzle-meta", view),
     status: $("#status", view),
     hint: $("#hint", view),
     solution: $("#solution", view),
-    lichess: $("#lichess", view),
-    tried: $("#st-tried", view),
-    solved: $("#st-solved", view),
+    gameLink: $("#game-link", view),
+    log: $("#log", view),
   };
 
   function setStatus(text, cls = "") {
@@ -173,11 +182,21 @@ export async function renderPuzzles(view) {
     el.status.className = "status-line " + cls;
   }
 
+  function renderRating() {
+    if (!isConfigured()) {
+      el.myRating.innerHTML = `<span class="muted small">Рейтинг недоступен: аккаунты не подключены.</span>`;
+    } else if (st.me === undefined) {
+      el.myRating.innerHTML = `<span class="muted small">Рейтинг загружается…</span>`;
+    } else if (st.me === null) {
+      el.myRating.innerHTML = `<span class="muted small">Войдите, чтобы рейтинг сохранялся: <a href="#/account">Аккаунт</a></span>`;
+    } else {
+      el.myRating.innerHTML = `Ваш рейтинг: <b>${st.me.rating}</b>`;
+    }
+  }
+
   function bumpStats(field) {
     stats[field] += 1;
     saveState(STATS_KEY, stats);
-    el.tried.textContent = stats.tried;
-    el.solved.textContent = stats.solved;
   }
 
   function updateTurn() {
@@ -190,8 +209,11 @@ export async function renderPuzzles(view) {
   }
 
   function refreshCount() {
-    const n = st.matches.length;
-    el.count.textContent = `Подходящих задач: ${n.toLocaleString("ru-RU")}`;
+    el.count.textContent = `Подходящих задач: ${st.matches.length.toLocaleString("ru-RU")}`;
+  }
+
+  function refreshTheme() {
+    el.themeNow.innerHTML = st.theme ? `<b>${esc(themeName(st.theme))}</b>` : "Все темы";
   }
 
   // Фильтры меняют список, но текущую нерешённую задачу не заменяют
@@ -203,32 +225,93 @@ export async function renderPuzzles(view) {
 
   function filterMatches() {
     const out = [];
-    const themes = [...st.themes];
     for (const p of st.db) {
       if (p.rating < st.min || p.rating > st.max) continue;
-      let ok = true;
-      for (const t of themes) {
-        if (!p.themes.includes(" " + t + " ")) { ok = false; break; }
-      }
-      if (ok) out.push(p);
+      if (st.theme && !p.themes.includes(" " + st.theme + " ")) continue;
+      out.push(p);
     }
     st.matches = out;
     refreshCount();
   }
 
-  function applyUserMoveSync() {
-    showFen(board, st.cur.chess.fen(), true);
+  function addLog(c, result) {
+    st.log.unshift({ id: c.p.id, pr: c.p.rating, score: scoreOf(c), delta: result ? result.delta : null });
+    const rows = st.log.slice(0, 60).map((r) => {
+      const cls = r.score === 0 ? "bad" : r.score === 1 ? "ok" : "mid";
+      const mark = r.score === 1 ? "✓" : r.score === 0 ? "✗" : "~";
+      const delta = r.delta === null ? "—" : r.delta > 0 ? `+${r.delta}` : `${r.delta}`;
+      return `<div class="solve ${cls}">
+        <span>${mark} Задача ${esc(r.id)}</span>
+        <span class="muted small">рейтинг задачи ${esc(r.pr)}</span>
+        <b>${delta}</b>
+      </div>`;
+    });
+    el.log.innerHTML = rows.join("");
   }
 
-  function finishSolved() {
+  async function finishSolved() {
     const c = st.cur;
     c.done = true;
     el.hint.disabled = true;
     el.solution.disabled = true;
     el.next.disabled = false;
-    if (c.mistakes === 0 && !c.revealed) bumpStats("solved");
-    setStatus(c.revealed ? "Решение показано." : "Задача решена! ✓", c.revealed ? "" : "ok");
-    el.next.textContent = "Следующая задача";
+    el.gameLink.hidden = !c.p.url;
+    if (c.p.url) el.gameLink.href = c.p.url;
+
+    if (!c.revealed && c.mistakes === 0) bumpStats("solved");
+
+    let result = null;
+    try {
+      result = await recordSolve({ pid: c.p.id, pr: c.p.rating, score: scoreOf(c) });
+    } catch (err) {
+      setStatus("Задача засчитана, но рейтинг не сохранился: " + (err.message || err), "bad");
+    }
+    if (!st.alive || st.cur !== c) return;
+    if (result) {
+      st.me = { ...(st.me || {}), rating: result.after };
+      renderRating();
+    }
+    addLog(c, result);
+
+    if (c.revealed) {
+      setStatus("Решение показано. Рейтинг снижен.", "bad");
+    } else if (result) {
+      const sign = result.delta > 0 ? `+${result.delta}` : `${result.delta}`;
+      setStatus(`Задача решена! Рейтинг ${sign} (стало ${result.after}).`, "ok");
+    } else {
+      setStatus(c.mistakes === 0 ? "Задача решена! ✓ Войдите, чтобы рейтинг сохранялся." : "Задача решена, с ошибками.", "ok");
+    }
+  }
+
+  function startPuzzle(p) {
+    const chess = new Chess(p.fen);
+    const moves = p.moves.split(" ");
+    const first = moves[0]; // соперник делает первый ход сам
+    playUci(chess, first);
+    const userColor = chess.turn();
+    st.cur = { p, chess, moves, idx: 1, userColor, mistakes: 0, hints: 0, revealed: false, done: false };
+    st.busy = false;
+    board.orientation = userColor === "w" ? "white" : "black";
+    showFen(board, chess.fen(), false);
+    highlightSquares(board, [first.slice(0, 2), first.slice(2, 4)]);
+    el.meta.textContent = `Номер ${p.id} · рейтинг задачи ${p.rating} · ходов в решении: ${Math.ceil((moves.length - 1) / 2)} · ${
+      [...p.themes.trim().split(" ")].filter(Boolean).slice(0, 3).map(themeName).join(", ")
+    }`;
+    el.gameLink.hidden = true;
+    el.hint.disabled = false;
+    el.solution.disabled = false;
+    el.next.disabled = true; // пока задача не решена, следующую открыть нельзя
+    updateTurn();
+    setStatus("Найдите лучший ход.");
+    bumpStats("tried");
+  }
+
+  function nextPuzzle() {
+    if (!st.matches.length) {
+      setStatus("Нет задач под эти фильтры — расширьте диапазон рейтинга или выберите другую тему.", "bad");
+      return;
+    }
+    startPuzzle(st.matches[Math.floor(Math.random() * st.matches.length)]);
   }
 
   function autoOpponentMove() {
@@ -242,42 +325,6 @@ export async function renderPuzzles(view) {
     st.busy = false;
     updateTurn();
     setStatus("Ваш ход.");
-  }
-
-  function startPuzzle(p) {
-    const chess = new Chess(p.fen);
-    const moves = p.moves.split(" ");
-    const first = moves[0]; // соперник делает первый ход сам
-    playUci(chess, first);
-    const userColor = chess.turn();
-    st.cur = {
-      p, chess, moves, idx: 1, userColor,
-      mistakes: 0, hints: 0, revealed: false, done: false,
-    };
-    st.busy = false;
-    board.orientation = userColor === "w" ? "white" : "black";
-    showFen(board, chess.fen(), false);
-    highlightSquares(board, [first.slice(0, 2), first.slice(2, 4)]);
-    el.meta.textContent = `Рейтинг ${p.rating} · ходов в решении: ${Math.ceil((moves.length - 1) / 2)} · ${
-      [...p.themes.trim().split(" ")].slice(0, 4).map(themeName).join(", ")
-    }`;
-    el.lichess.hidden = !p.url;
-    if (p.url) el.lichess.href = p.url;
-    el.hint.disabled = false;
-    el.solution.disabled = false;
-    el.next.disabled = true; // пока задача не решена, следующую открыть нельзя
-    updateTurn();
-    setStatus("Найдите лучший ход.");
-    bumpStats("tried");
-  }
-
-  function nextPuzzle() {
-    if (!st.matches.length) {
-      setStatus("Нет задач под эти фильтры — расширьте диапазон или уберите тему.", "bad");
-      return;
-    }
-    const p = st.matches[Math.floor(Math.random() * st.matches.length)];
-    startPuzzle(p);
   }
 
   // ----- доска: перетаскивание -----
@@ -298,12 +345,17 @@ export async function renderPuzzles(view) {
       e.detail.setAction("snapback");
       return;
     }
+    // Фигуру просто подняли и вернули на ту же клетку — это не ход, ошибкой не считаем
+    if (source === target) {
+      e.detail.setAction("snapback");
+      return;
+    }
     const expected = c.moves[c.idx];
     if (source === expected.slice(0, 2) && target === expected.slice(2, 4)) {
       playUci(c.chess, expected);
       c.idx++;
       highlightSquares(board, [source, target]);
-      applyUserMoveSync();
+      showFen(board, c.chess.fen(), true);
       if (c.idx >= c.moves.length) {
         finishSolved();
         return;
@@ -369,33 +421,29 @@ export async function renderPuzzles(view) {
     filtersChanged();
   });
 
-  el.reset.addEventListener("click", () => {
-    st.min = 400; st.max = 3200;
-    el.rmin.value = st.min; el.rmax.value = st.max;
-    st.themes.clear();
-    el.chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", "false"));
-    filtersChanged();
+  // ----- загрузка -----
+
+  const unsubMe = await subscribeMe((data) => {
+    if (!st.alive) return;
+    st.me = data ? { rating: typeof data.profile.rating === "number" ? data.profile.rating : 1200 } : null;
+    renderRating();
   });
 
-  // ----- загрузка -----
+  renderRating();
+  refreshTheme();
 
   try {
     st.db = await loadDb();
-    if (!st.alive) return;
+    if (!st.alive) return { cleanup() {} };
     el.info.textContent = `В базе ${st.db.length.toLocaleString("ru-RU")} задач`;
-    const tops = countThemes(st.db).slice(0, PRESET_TOPS);
-    for (const [t] of tops) {
-      const b = html(`<button class="chip" type="button" aria-pressed="false" data-theme="${t}">${themeName(t)}</button>`);
-      b.addEventListener("click", () => {
-        const on = !st.themes.has(t);
-        on ? st.themes.add(t) : st.themes.delete(t);
-        b.setAttribute("aria-pressed", String(on));
-        filtersChanged();
-      });
-      el.chips.append(b);
-    }
     filterMatches();
-    nextPuzzle();
+    if (routeId) {
+      const found = st.db.find((p) => p.id === routeId) || st.db.find((p) => p.id.toLowerCase() === routeId.toLowerCase());
+      if (found) startPuzzle(found);
+      else { setStatus(`Задача с номером «${routeId}» не найдена.`, "bad"); }
+    } else {
+      nextPuzzle();
+    }
   } catch (err) {
     el.info.textContent = "";
     setStatus(String(err.message || err), "bad");
@@ -405,9 +453,36 @@ export async function renderPuzzles(view) {
     cleanup() {
       st.alive = false;
       st.cur = null;
+      unsubMe();
       board.remove();
     },
   };
+}
+
+// ---------- выбор темы (отдельная страница) ----------
+
+export async function renderThemes(view) {
+  view.append(html(`
+    <section>
+      <div class="page-title">
+        <h1>Выбор темы</h1>
+        <p id="cnt">Загружаем…</p>
+      </div>
+      <div id="list" class="theme-list"><div class="loading">Загружаем базу…</div></div>
+    </section>`));
+  const list = $("#list", view);
+  try {
+    const db = await loadDb();
+    $("#cnt", view).textContent = `В базе ${db.length.toLocaleString("ru-RU")} задач`;
+    list.innerHTML = `<a class="theme-link" href="#/puzzles"><span>Все темы</span><span class="muted">${db.length.toLocaleString("ru-RU")}</span></a>` +
+      countThemes(db).map(([t, n]) => `
+        <a class="theme-link" href="#/puzzles/t/${encodeURIComponent(t)}">
+          <span>${esc(themeName(t))}</span><span class="muted">${n.toLocaleString("ru-RU")}</span>
+        </a>`).join("");
+  } catch (err) {
+    list.innerHTML = `<div class="empty">${esc(err.message || err)}</div>`;
+  }
+  return { cleanup() {} };
 }
 
 // Для превью на главной: случайная задача в позиции после первого хода соперника
@@ -418,3 +493,11 @@ export async function randomPuzzlePreview() {
   playUci(chess, p.moves.split(" ")[0]);
   return { fen: chess.fen(), orientation: chess.turn() === "w" ? "white" : "black" };
 }
+
+// Поиск задачи по номеру (без загрузки страницы задач)
+export async function findPuzzle(id) {
+  const db = await loadDb();
+  return db.find((p) => p.id === id) || db.find((p) => p.id.toLowerCase() === id.toLowerCase()) || null;
+}
+
+export { loadDb as loadPuzzleDb, themeName };

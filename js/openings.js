@@ -334,3 +334,6 @@ export async function randomOpeningPreview(moves = 10) {
   }
   return { fen: c.fen(), orientation: "white" };
 }
+
+// Для поиска по дебютам
+export const loadOpeningsDb = loadDb;

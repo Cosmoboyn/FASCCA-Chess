@@ -1,5 +1,6 @@
 // Оформление: цвет досок и акцентный цвет кнопок. Выбор запоминается в браузере.
-import { loadState, saveState, html, $ } from "./common.js";
+// Блок выбора показывается на странице «Аккаунт».
+import { loadState, saveState, html } from "./common.js";
 
 const KEY = "fascca.theme";
 
@@ -35,10 +36,12 @@ export function applyTheme(t = current()) {
 
 export function initTheme() {
   applyTheme();
-  const topbar = document.querySelector(".topbar");
-  const btn = html(`<button class="btn small ghost theme-btn" type="button" aria-expanded="false" aria-controls="theme-panel">Оформление</button>`);
-  const panel = html(`
-    <div class="theme-panel" id="theme-panel" hidden>
+}
+
+// Блок выбора оформления для страницы аккаунта
+export function themePicker() {
+  const el = html(`
+    <div class="theme-picker">
       <div class="theme-row"><span class="label">Доска</span>
         <div class="swatches">${BOARDS.map((b) => `
           <button type="button" class="swatch" data-board="${b.id}" title="${b.name}" aria-label="${b.name}">
@@ -50,19 +53,12 @@ export function initTheme() {
           <button type="button" class="swatch dot" data-accent="${a.id}" title="${a.name}" aria-label="${a.name}" style="background:${a.color}"></button>`).join("")}</div>
       </div>
     </div>`);
-  topbar.append(btn, panel);
-
   const mark = () => {
     const t = current();
-    panel.querySelectorAll("[data-board]").forEach((s) => s.classList.toggle("on", s.dataset.board === t.board));
-    panel.querySelectorAll("[data-accent]").forEach((s) => s.classList.toggle("on", s.dataset.accent === t.accent));
+    el.querySelectorAll("[data-board]").forEach((s) => s.classList.toggle("on", s.dataset.board === t.board));
+    el.querySelectorAll("[data-accent]").forEach((s) => s.classList.toggle("on", s.dataset.accent === t.accent));
   };
-  btn.addEventListener("click", () => {
-    panel.hidden = !panel.hidden;
-    btn.setAttribute("aria-expanded", String(!panel.hidden));
-    mark();
-  });
-  panel.addEventListener("click", (e) => {
+  el.addEventListener("click", (e) => {
     const s = e.target.closest("[data-board], [data-accent]");
     if (!s) return;
     const t = current();
@@ -72,10 +68,6 @@ export function initTheme() {
     applyTheme(t);
     mark();
   });
-  document.addEventListener("click", (e) => {
-    if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) {
-      panel.hidden = true;
-      btn.setAttribute("aria-expanded", "false");
-    }
-  });
+  mark();
+  return el;
 }

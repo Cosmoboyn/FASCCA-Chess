@@ -452,7 +452,7 @@ chess-board.board {
 }
 
 /* ---------- ряд кнопок разделов на главном экране ---------- */
-.menu-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
 .menu-btn {
   display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 12px 10px;
   border-radius: 12px; border: 1px solid #2c323c; background: var(--panel); color: var(--text);
@@ -461,3 +461,85 @@ chess-board.board {
 .menu-btn:hover { border-color: var(--accent); background: var(--panel-2); transform: translateY(-1px); text-decoration: none; }
 @media (max-width: 860px) { .menu-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 480px) { .menu-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- шапка: аккаунт справа ---------- */
+.acct-link { margin-left: auto; color: var(--text); padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); white-space: nowrap; }
+.acct-link:hover { background: var(--panel); text-decoration: none; }
+
+/* ---------- общие мелочи ---------- */
+.stack { display: grid; gap: 14px; }
+.row-gap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row-gap .input { flex: 1 1 140px; width: auto; }
+.auth-box { max-width: 420px; display: grid; gap: 14px; }
+.rating-line { font-size: 1rem; }
+.rating-line b { font-size: 1.3rem; color: var(--accent-2); }
+.theme-now b { color: var(--accent-2); }
+
+/* ---------- задачи: центр и список решённых ---------- */
+.puzzle-center { display: grid; gap: 16px; justify-items: center; }
+.solve-panel { width: min(92vw, 640px); }
+.solve-panel h2 { font-size: 1rem; margin-bottom: 10px; }
+.solve-list { display: grid; gap: 6px; max-height: 240px; overflow: auto; }
+.solve {
+  display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 8px 12px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line); font-size: .92rem;
+}
+.solve b { font-variant-numeric: tabular-nums; }
+.solve.ok { border-color: rgba(95, 179, 122, .45); }
+.solve.ok b { color: var(--ok); }
+.solve.bad { border-color: rgba(216, 107, 91, .45); }
+.solve.bad b { color: var(--bad); }
+.solve.mid { border-color: rgba(216, 194, 90, .45); }
+.solve.mid b { color: #d8c25a; }
+.solve a { color: var(--text); }
+
+/* ---------- выбор темы ---------- */
+.theme-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.theme-link {
+  display: flex; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--text);
+}
+.theme-link:hover { border-color: var(--accent); text-decoration: none; background: var(--panel-2); }
+.theme-link .muted { font-size: .85rem; }
+
+/* ---------- аккаунт ---------- */
+.acc { max-width: 880px; margin: 0 auto; display: grid; gap: 18px; }
+.acc-head { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.acc-id { flex: 1 1 200px; }
+.acc-id h1 { margin-bottom: 4px; }
+.acc-rating b { font-size: 1.8rem; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.acc-actions { display: flex; gap: 8px; }
+.avatar {
+  width: 96px; height: 96px; border-radius: 50%; overflow: hidden; flex: 0 0 96px;
+  background: var(--panel-2); border: 1px solid var(--line);
+  display: grid; place-items: center; font-size: 2.2rem; font-weight: 650; color: var(--accent-2);
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.acc .panel h2 { font-size: 1.05rem; margin-bottom: 12px; }
+.rating-chart { width: 100%; height: auto; display: block; }
+.rating-chart .axis { stroke: var(--line); stroke-width: 1; }
+.rating-chart .chart-label { fill: var(--muted); font-size: 12px; }
+.rating-chart .chart-last { fill: var(--accent-2); font-size: 13px; font-weight: 650; }
+
+/* ---------- поиск ---------- */
+.search-form { margin-bottom: 8px; }
+.search-form .input { font-size: 1.05rem; padding: 12px 14px; }
+.search-results { display: grid; gap: 10px; margin-top: 18px; }
+.search-h { font-size: 1rem; color: var(--muted); margin: 8px 0 0; font-weight: 600; }
+
+/* ---------- чат ---------- */
+.chat { max-width: 860px; margin: 0 auto; }
+.chat-box { display: grid; gap: 12px; }
+.chat-list { display: grid; gap: 10px; max-height: 62vh; min-height: 240px; overflow: auto; padding-right: 4px; }
+.msg { padding: 8px 12px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line); }
+.msg-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 2px; }
+.msg-head a { color: var(--accent-2); }
+.chat-form { display: flex; gap: 8px; }
+.chat-form .input { flex: 1; }
+
+/* ---------- телефон ---------- */
+@media (max-width: 860px) {
+  .acct-link { margin-left: 0; }
+  .acc-head { justify-content: center; text-align: center; }
+  .acc-actions { width: 100%; justify-content: center; }
+}
