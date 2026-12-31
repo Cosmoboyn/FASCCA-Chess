@@ -206,13 +206,17 @@ export async function renderAccount(view, parts = []) {
     }
     const uid = nameSnap.data().uid;
     const isOwner = !!me && me.uid === uid;
-    const profile = (await F.getDoc(F.doc(db, "users", uid))).data() || {};
     const solvesCol = F.collection(db, "users", uid, "solves");
-    const allSnap = await F.getDocs(F.query(solvesCol, F.orderBy("ts", "asc"), F.limitToLast(300)));
-    const solves = allSnap.docs.map((d) => d.data());
     const since = F.Timestamp.fromDate(new Date(Date.now() - 2 * 24 * 3600 * 1000));
-    const recentSnap = await F.getDocs(F.query(solvesCol, F.where("ts", ">=", since), F.orderBy("ts", "desc")));
+    // Все запросы идут одновременно, а не по очереди
+    const [profileSnap, allSnap, recentSnap] = await Promise.all([
+      F.getDoc(F.doc(db, "users", uid)),
+      F.getDocs(F.query(solvesCol, F.orderBy("ts", "asc"), F.limitToLast(300))),
+      F.getDocs(F.query(solvesCol, F.where("ts", ">=", since), F.orderBy("ts", "desc"))),
+    ]);
     if (!alive) return;
+    const profile = profileSnap.data() || {};
+    const solves = allSnap.docs.map((d) => d.data());
     const recent = recentSnap.docs.map((d) => d.data());
 
     const name = profile.name || nameSnap.data().name || targetKey;
