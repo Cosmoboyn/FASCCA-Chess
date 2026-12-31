@@ -147,6 +147,9 @@ export async function searchAccounts(text) {
 }
 
 // ---------- роли ----------
+// Имя пользователя: displayName, а если его нет — логин из служебной почты
+export const nameOf = (u) => u?.displayName || (u?.email || "").split("@")[0] || "";
+
 export const ROLE_NAMES = { admin: "Админ", moderator: "Модератор" };
 export const roleBadge = (role) =>
   ROLE_NAMES[role] ? `<span class="role-badge ${role}">${ROLE_NAMES[role]}</span>` : "";
@@ -205,12 +208,12 @@ export async function renderAccount(view, parts = []) {
 
   const drawProfile = async (me, targetKey) => {
     // Свой аккаунт открываем сразу по данным входа, без поиска по имени
-    const isSelf = !!me && me.displayName?.toLowerCase() === targetKey;
+    const isSelf = !!me && nameOf(me).toLowerCase() === targetKey;
     let uid;
     let nameFallback;
     if (isSelf) {
       uid = me.uid;
-      nameFallback = me.displayName;
+      nameFallback = nameOf(me);
     } else {
       const nameSnap = await F.getDoc(F.doc(db, "usernames", targetKey));
       if (!alive) return;
@@ -328,7 +331,7 @@ export async function renderAccount(view, parts = []) {
 
   const unsub = A.onAuthStateChanged(auth, async (me) => {
     if (!alive) return;
-    const target = wanted || (me ? me.displayName?.toLowerCase() : null);
+    const target = wanted || (me ? nameOf(me).toLowerCase() : null);
     if (!target) { drawAuth(); return; }
     try {
       await drawProfile(me, target);
@@ -556,7 +559,7 @@ export async function renderChat(view) {
     input.disabled = !user;
     go.disabled = !user;
     who.textContent = user
-      ? `Вы пишете как ${user.displayName}${myRole ? ` · ${ROLE_NAMES[myRole]}` : ""}`
+      ? `Вы пишете как ${nameOf(user)}${myRole ? ` · ${ROLE_NAMES[myRole]}` : ""}`
       : "Писать могут только зарегистрированные";
     setHint(user ? "" : "Чтобы писать, войдите или зарегистрируйтесь на странице «Аккаунт».", "");
   };
@@ -586,7 +589,7 @@ export async function renderChat(view) {
       await F.addDoc(F.collection(db, "messages"), {
         text,
         uid: user.uid,
-        name: user.displayName || "",
+        name: nameOf(user),
         createdAt: F.serverTimestamp(),
       });
       input.value = "";

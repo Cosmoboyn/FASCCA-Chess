@@ -9,7 +9,7 @@ import { renderVideos } from "./videos.js";
 import { renderLocal } from "./local.js";
 import { initTheme } from "./theme.js";
 import { renderAnalysis } from "./analysis.js";
-import { renderAccount, renderChat, watchUser, isConfigured } from "./community.js";
+import { renderAccount, renderChat, watchUser, isConfigured, nameOf } from "./community.js";
 
 const view = $("#view");
 let current = { cleanup() {} };
@@ -122,7 +122,7 @@ function initAccountLink() {
   topbar.append(link);
   if (!isConfigured()) return;
   watchUser((u) => {
-    link.textContent = u ? u.displayName || "Аккаунт" : "Вход";
+    link.textContent = u ? nameOf(u) || "Аккаунт" : "Вход";
   }).catch(() => {});
 }
 initAccountLink();
