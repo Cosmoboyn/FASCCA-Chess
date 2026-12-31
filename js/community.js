@@ -333,10 +333,16 @@ export async function renderAccount(view, parts = []) {
     if (!alive) return;
     const target = wanted || (me ? nameOf(me).toLowerCase() : null);
     if (!target) { drawAuth(); return; }
+    // Пока данные грузятся, не оставляем форму входа на экране
+    box.innerHTML = `<div class="loading">Загружаем профиль…</div>`;
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("База данных не ответила за 15 секунд. Проверьте интернет и правила Firestore (см. README).")), 15000)
+    );
     try {
-      await drawProfile(me, target);
+      await Promise.race([drawProfile(me, target), timeout]);
     } catch (err) {
-      box.innerHTML = `<div class="empty">${esc(errorText(err))}</div>`;
+      console.error("FASCCA account:", err);
+      if (alive) box.innerHTML = `<div class="empty">${esc(err.message || errorText(err))}</div>`;
     }
   });
 
