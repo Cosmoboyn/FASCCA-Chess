@@ -32,7 +32,6 @@ export async function renderComputer(view) {
     <section>
       <div class="page-title">
         <h1>Игра с компьютером</h1>
-        <p>Движок работает прямо в вашем браузере</p>
       </div>
       <div class="two-col">
         <div class="board-row"><div class="bar-slot"></div><div id="board-slot"></div></div>
