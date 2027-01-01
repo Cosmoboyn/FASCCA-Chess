@@ -1,15 +1,15 @@
 :root {
-  --bg: #111214;
-  --bg-2: #181b20;
-  --panel: #1d2127;
-  --panel-2: #252a32;
+  --bg: #212121;
+  --bg-2: #383838;
+  --panel: #1c1c1c;
+  --panel-2: #2e2e2e;
   --line: #2f353e;
   --text: #e9e7e2;
   --muted: #9aa1ab;
   --accent: #c9a227;
   --accent-2: #e0bd52;
-  --ok: #5fb37a;
-  --bad: #d86b5b;
+  --ok: #7fdbaa;
+  --bad: #de3e3e;
   --light-sq: #e8d9b5;
   --dark-sq: #a77f57;
   --radius: 14px;
