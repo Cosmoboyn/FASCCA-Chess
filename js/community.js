@@ -144,9 +144,9 @@ export async function recordSolve({ pid, pr, score }) {
   const uid = auth.currentUser?.uid;
   if (!uid) return null;
   const solvesCol = F.collection(db, "users", uid, "solves");
-  // Повтор той же задачи: очки не начисляются
-  const prev = await F.getDocs(F.query(solvesCol, F.where("pid", "==", pid), F.limit(1)));
-  const repeat = !prev.empty;
+  // Повтор: та же задача, что решена непосредственно перед этой. Очки не начисляются.
+  const last = await F.getDocs(F.query(solvesCol, F.orderBy("ts", "desc"), F.limit(1)));
+  const repeat = !last.empty && last.docs[0].data().pid === pid;
   const userRef = F.doc(db, "users", uid);
   const solveRef = F.doc(solvesCol);
   return F.runTransaction(db, async (tx) => {

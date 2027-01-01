@@ -1,7 +1,7 @@
 // Раздел «Задачи»: тактика, фильтр по рейтингу и темам.
 import { Chess } from "./vendor/chess.js";
 import { html, createBoard, showFen, highlightSquares, loadState, saveState, sleep, $ } from "./common.js";
-import { subscribeMe, recordSolve, isConfigured, titleBadge } from "./community.js";
+import { subscribeMe, recordSolve, isConfigured, titleBadge, ratingChange } from "./community.js";
 
 const STATS_KEY = "fascca.puzzles.stats";
 
@@ -105,6 +105,7 @@ export async function renderPuzzles(view, parts = []) {
     cur: null,   // текущая задача
     busy: false, // идёт ход соперника / показ решения
     me: null,    // рейтинг вошедшего пользователя
+    lastPid: null, // номер предыдущей решённой задачи (для проверки повтора)
     log: [],     // решённые в этой сессии
   };
 
@@ -234,21 +235,22 @@ export async function renderPuzzles(view, parts = []) {
     refreshCount();
   }
 
-  function addLog(c, result) {
-    st.log.unshift({ id: c.p.id, pr: c.p.rating, score: scoreOf(c), delta: result ? result.delta : null, repeat: !!result?.repeat });
-    const rows = st.log.slice(0, 60).map((r) => {
+  const fmtDelta = (d) => (d > 0 ? `+${d}` : `${d}`);
+
+  function renderLog() {
+    el.log.innerHTML = st.log.slice(0, 60).map((r) => {
       const cls = r.score === 0 ? "bad" : r.score === 1 ? "ok" : "mid";
       const mark = r.score === 1 ? "✓" : r.score === 0 ? "✗" : "~";
-      const delta = r.delta === null ? "—" : r.repeat ? "повтор, 0" : r.delta > 0 ? `+${r.delta}` : `${r.delta}`;
+      const delta = r.pending ? "…" : r.delta === null ? "—" : r.repeat ? "повтор, 0" : fmtDelta(r.delta);
       return `<div class="solve ${cls}">
         <span>${mark} Задача ${esc(r.id)}</span>
         <span class="muted small">рейтинг задачи ${esc(r.pr)}</span>
         <b>${delta}</b>
       </div>`;
-    });
-    el.log.innerHTML = rows.join("");
+    }).join("");
   }
 
+  // Результат показываем сразу, а базу ждём в фоне
   async function finishSolved() {
     const c = st.cur;
     c.done = true;
@@ -257,32 +259,52 @@ export async function renderPuzzles(view, parts = []) {
     el.next.disabled = false;
     el.gameLink.hidden = !c.p.url;
     if (c.p.url) el.gameLink.href = c.p.url;
-
     if (!c.revealed && c.mistakes === 0) bumpStats("solved");
 
-    let result = null;
-    try {
-      result = await recordSolve({ pid: c.p.id, pr: c.p.rating, score: scoreOf(c) });
-    } catch (err) {
-      setStatus("Задача засчитана, но рейтинг не сохранился: " + (err.message || err), "bad");
-    }
-    if (!st.alive || st.cur !== c) return;
-    if (result) {
-      st.me = { ...(st.me || {}), rating: result.after };
-      renderRating();
-    }
-    addLog(c, result);
+    const score = scoreOf(c);
+    const repeatLocal = st.lastPid === c.p.id;
+    st.lastPid = c.p.id;
+    const entry = { id: c.p.id, pr: c.p.rating, score, delta: null, repeat: repeatLocal, pending: true };
+    st.log.unshift(entry);
 
-    if (c.revealed) {
-      setStatus("Решение показано. Рейтинг снижен.", "bad");
-    } else if (result?.repeat) {
-      setStatus(`Задача уже засчитывалась раньше, очки не начисляются. Рейтинг: ${result.after}.`, "");
-    } else if (result) {
-      const sign = result.delta > 0 ? `+${result.delta}` : `${result.delta}`;
-      setStatus(`Задача решена! Рейтинг ${sign} (стало ${result.after}).`, "ok");
+    const hasRating = !!st.me && typeof st.me.rating === "number";
+    if (hasRating) {
+      entry.delta = repeatLocal ? 0 : ratingChange(st.me.rating, c.p.rating, score);
+      entry.pending = false;
+      setStatus(`${c.revealed ? "Решение показано." : "Задача решена!"} Рейтинг ${fmtDelta(entry.delta)}…`, c.revealed ? "bad" : "ok");
+      entry.pending = true;
     } else {
-      setStatus(c.mistakes === 0 ? "Задача решена! ✓ Войдите, чтобы рейтинг сохранялся." : "Задача решена, с ошибками.", "ok");
+      setStatus(c.revealed ? "Решение показано." : "Задача решена! Войдите, чтобы рейтинг сохранялся.", c.revealed ? "bad" : "ok");
     }
+    renderLog();
+
+    let result = null;
+    if (hasRating) {
+      try {
+        result = await recordSolve({ pid: c.p.id, pr: c.p.rating, score });
+      } catch (err) {
+        if (st.alive) setStatus("Рейтинг не сохранился: " + (err.message || err), "bad");
+      }
+    }
+    if (!st.alive) return;
+
+    if (result) {
+      entry.pending = false;
+      entry.delta = result.delta;
+      entry.repeat = result.repeat;
+      st.me = { ...st.me, rating: result.after };
+      renderRating();
+      if (c.revealed) {
+        setStatus(`Решение показано. Рейтинг ${fmtDelta(result.delta)} (стало ${result.after}).`, "bad");
+      } else if (result.repeat) {
+        setStatus(`Задача повторилась подряд, очки не начисляются. Рейтинг: ${result.after}.`);
+      } else {
+        setStatus(`${c.mistakes === 0 ? "Задача решена!" : "Задача решена с ошибками."} Рейтинг ${fmtDelta(result.delta)} (стало ${result.after}).`, "ok");
+      }
+    } else if (hasRating) {
+      entry.pending = false; // не сохранилось: оставляем расчётное значение
+    }
+    renderLog();
   }
 
   function startPuzzle(p) {
