@@ -22,7 +22,7 @@ export const TITLES = [
   { code: "BM", min: 2700 },
   { code: "FPS", min: 3000 },
   { code: "SPM", min: 3300 },
-  { code: "BPS", min: 3500 },
+  { code: "BPOS", min: 3500 },
 ];
 export const titleFor = (r) => {
   if (typeof r !== "number" || r < TITLES[0].min) return null;
@@ -368,7 +368,7 @@ export async function renderAccount(view, parts = []) {
     // Пока данные грузятся, не оставляем форму входа на экране
     box.innerHTML = `<div class="loading">Загружаем профиль…</div>`;
     const timeout = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("База данных не ответила за 15 секунд. если вы это видите обратитесь модераторам, 15000)
+      setTimeout(() => reject(new Error("База данных не ответила за 15 секунд. если вы это видите обратитесь модераторам.")), 15000)
     );
     try {
       await Promise.race([drawProfile(me, target), timeout]);
