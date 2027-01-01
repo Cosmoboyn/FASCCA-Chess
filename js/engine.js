@@ -23,7 +23,7 @@ export class Engine {
         if (line === "__error__") {
           clearTimeout(timer);
           this.listeners.delete(fn);
-          reject(new Error("Движок не запустился. Откройте сайт через http(s), а не file://"));
+          reject(new Error("Движок не запустился. Возможно отсуствует сеть"));
         } else if (pattern.test(line)) {
           clearTimeout(timer);
           this.listeners.delete(fn);
