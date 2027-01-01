@@ -20,7 +20,6 @@ export async function renderNewGame(view) {
     <section class="newgame">
       <div class="page-title">
         <h1>Новая партия</h1>
-        <p>Ходите за обе стороны, создавайте варианты, оценивайте позицию движком</p>
       </div>
       <div class="two-col">
         <div class="stack">
