@@ -13,7 +13,6 @@ export async function renderLocal(view) {
     <section>
       <div class="page-title">
         <h1>Игра на двоих</h1>
-        <p>Оба игрока за одним устройством</p>
       </div>
       <div class="two-col">
         <div class="board-wrap">
