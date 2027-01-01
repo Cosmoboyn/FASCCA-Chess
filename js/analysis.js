@@ -29,9 +29,9 @@ export async function renderAnalysis(view) {
           <div class="controls">
             <label class="btn small ghost" style="cursor:pointer">Загрузить .pgn<input type="file" id="file" accept=".pgn,text/plain" hidden></label>
             <select class="input" id="depth" style="width:auto">
-              <option value="8">быстро (глубина 8)</option>
-              <option value="12" selected>обычно (глубина 12)</option>
-              <option value="16">точно (глубина 16)</option>
+              <option value="8">быстро</option>
+              <option value="12" selected>обычно</option>
+              <option value="16">точно</option>
             </select>
             <button class="btn primary" id="run">Анализировать</button>
           </div>
@@ -75,7 +75,7 @@ export async function renderAnalysis(view) {
       game = new Chess();
       game.loadPgn(text);
     } catch (err) {
-      $status.textContent = "Не удалось прочитать PGN. Проверьте формат (ходы в нотации SAN, без вариантов в скобках).";
+      $status.textContent = "Не удалось прочитать PGN. Проверьте формат.";
       $status.className = "status-line bad";
       return;
     }
