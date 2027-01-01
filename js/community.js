@@ -11,6 +11,7 @@ export const MAX_RATING = 3500;
 
 // Звания по рейтингу: звание действует от своего порога до следующего
 export const TITLES = [
+  { code: "NTZ", min: 700 },
   { code: "SM", min: 900 },
   { code: "ACG", min: 1100 },
   { code: "AGP", min: 1500 },
@@ -20,6 +21,8 @@ export const TITLES = [
   { code: "BPS", min: 2300 },
   { code: "BM", min: 2700 },
   { code: "FPS", min: 3000 },
+  { code: "SPM", min: 3300 },
+  { code: "BPS", min: 3500 },
 ];
 export const titleFor = (r) => {
   if (typeof r !== "number" || r < TITLES[0].min) return null;
@@ -55,15 +58,15 @@ export async function firebase() {
 const emailFor = (name) => `${name.toLowerCase()}@fascca-chess.com`;
 
 export async function register(name, password) {
-  if (!NAME_RE.test(name)) throw new Error("Имя: 3–20 латинских букв, цифр или _");
-  if (password.length < 6) throw new Error("Пароль: не меньше 6 символов");
+  if (!NAME_RE.test(name)) throw new Error("Видите имя, не нарушая правил");
+  if (password.length < 6) throw new Error("Пароль не меньше 6 символов");
   const { A, F, auth, db } = await firebase();
   const cred = await A.createUserWithEmailAndPassword(auth, emailFor(name), password);
   try {
     await F.setDoc(F.doc(db, "usernames", name.toLowerCase()), { uid: cred.user.uid, name });
   } catch {
     await A.deleteUser(cred.user);
-    throw new Error("Такое имя уже занято");
+    throw new Error("Имя используемое другим пользователем");
   }
   await F.setDoc(F.doc(db, "users", cred.user.uid), {
     name, rating: START_RATING, fide: null, avatar: null, createdAt: F.serverTimestamp(),
@@ -85,17 +88,17 @@ export async function logout() {
 
 const AUTH_ERRORS = {
   "auth/invalid-credential": "Неверное имя или пароль",
-  "auth/wrong-password": "Неверное имя или пароль",
-  "auth/user-not-found": "Неверное имя или пароль",
-  "auth/too-many-requests": "Слишком много попыток, попробуйте позже",
-  "auth/network-request-failed": "Нет связи с сервером",
-  "auth/email-already-in-use": "Такое имя уже занято",
+  "auth/wrong-password": "У вас не верный пароль",
+  "auth/user-not-found": "У вас не верное имя",
+  "auth/too-many-requests": "Слишком много попыток, подождите 10-15 минут",
+  "auth/network-request-failed": "У вас нет доступа к сети",
+  "auth/email-already-in-use": "Почта уже используемая другим аккаунтом",
 };
 export const errorText = (err) => {
-  if (err.message === "NOT_CONFIGURED") return "Аккаунты ещё не подключены: нужно настроить Firebase (см. README).";
-  if (err.code === "permission-denied") return "Нет доступа к базе. Проверьте правила Firestore (см. README).";
+  if (err.message === "NOT_CONFIGURED") return "Аккаунты ещё не подключены, если вы это видите обратитесь к модераторам.";
+  if (err.code === "permission-denied") return "Нет доступа к базе, если вы это видите обратитесь к модераторам.";
   console.error("FASCCA:", err);
-  return AUTH_ERRORS[err.code] || err.message || err.code || `Неизвестная ошибка: ${String(err) || "см. консоль (F12)"}`;
+  return AUTH_ERRORS[err.code] || err.message || err.code || `Неизвестная ошибка: ${String(err) || "-"}`;
 };
 
 // Текущий пользователь (для шапки)
@@ -187,7 +190,7 @@ export const roleBadge = (role) =>
 
 export async function renderAccount(view, parts = []) {
   const wanted = parts[0] ? decodeURIComponent(parts[0]).toLowerCase() : null;
-  view.append(html(`<section class="acc" id="box"><div class="loading">Загружаем…</div></section>`));
+  view.append(html(`<section class="acc" id="box"><div class="loading">Загружаем ваш аккаунт…</div></section>`));
   const box = $("#box", view);
 
   if (!isConfigured()) {
@@ -204,12 +207,12 @@ export async function renderAccount(view, parts = []) {
       <div class="page-title"><h1>Вход</h1></div>
       <div class="panel auth-box">
         <div class="controls">
-          <button class="btn small ${mode === "login" ? "primary" : ""}" data-mode="login">Вход</button>
+          <button class="btn small ${mode === "login" ? "primary" : ""}" data-mode="login">Войти</button>
           <button class="btn small ${mode === "register" ? "primary" : ""}" data-mode="register">Регистрация</button>
         </div>
         <form id="form" class="stack">
-          <div class="field"><label for="name">Имя</label>
-            <input class="input" id="name" autocomplete="username" required placeholder="латиница, цифры, _"></div>
+          <div class="field"><label for="name">Логин</label>
+            <input class="input" id="name" autocomplete="username" required placeholder="Введите имя не нарушая правил"></div>
           <div class="field"><label for="pass">Пароль</label>
             <input class="input" id="pass" type="password" required minlength="6"
               autocomplete="${mode === "login" ? "current-password" : "new-password"}"></div>
@@ -365,7 +368,7 @@ export async function renderAccount(view, parts = []) {
     // Пока данные грузятся, не оставляем форму входа на экране
     box.innerHTML = `<div class="loading">Загружаем профиль…</div>`;
     const timeout = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("База данных не ответила за 15 секунд. Проверьте интернет и правила Firestore (см. README).")), 15000)
+      setTimeout(() => reject(new Error("База данных не ответила за 15 секунд. если вы это видите обратитесь модераторам, 15000)
     );
     try {
       await Promise.race([drawProfile(me, target), timeout]);
@@ -390,7 +393,7 @@ function solveRow(s) {
   const sign = s.delta > 0 ? `+${s.delta}` : `${s.delta}`;
   return `<div class="solve ${cls}">
     <a href="#/puzzles/${esc(s.pid)}">Задача ${esc(s.pid)}</a>
-    <span class="muted small">рейтинг задачи ${esc(s.pr)}</span>
+    <span class="muted small">Рейтинг ${esc(s.pr)}</span>
     <span class="muted small">${when}</span>
     <b>${ok ? "✓" : s.score === 0 ? "✗" : "~"} ${sign}</b>
   </div>`;
@@ -398,7 +401,7 @@ function solveRow(s) {
 
 // График рейтинга: линия по решённым задачам, начиная со стартового рейтинга
 function ratingChart(points) {
-  if (!points.length) return `<p class="muted">Пока нет решённых задач. Рейтинг появится после первой задачи.</p>`;
+  if (!points.length) return `<p class="muted">Рейтинг появится после первой задачи.</p>`;
   const vals = [START_RATING, ...points];
   const W = 640, H = 200, P = 34;
   const min = Math.min(...vals) - 25;
@@ -463,7 +466,7 @@ export async function renderChat(view) {
   const setHint = (text, cls = "bad") => { hint.textContent = text; hint.className = "status-line " + cls; };
 
   if (!isConfigured()) {
-    list.innerHTML = `<div class="muted">Чат ещё не подключён.</div>`;
+    list.innerHTML = `<div class="muted">Чат ещё не подключён, если вы это видите то обратитесь модераторам</div>`;
     setHint(errorText(new Error("NOT_CONFIGURED")));
     return { cleanup() {} };
   }
@@ -472,7 +475,7 @@ export async function renderChat(view) {
   try {
     fb = await firebase();
   } catch (err) {
-    list.innerHTML = `<div class="muted">Чат недоступен.</div>`;
+    list.innerHTML = `<div class="muted">Чат недоступен, в разных случаях</div>`;
     setHint(errorText(err));
     return { cleanup() {} };
   }
