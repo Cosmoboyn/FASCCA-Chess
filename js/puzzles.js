@@ -1,7 +1,7 @@
 // Раздел «Задачи»: тактика, фильтр по рейтингу и темам.
 import { Chess } from "./vendor/chess.js";
 import { html, createBoard, showFen, highlightSquares, loadState, saveState, sleep, $ } from "./common.js";
-import { subscribeMe, recordSolve, isConfigured } from "./community.js";
+import { subscribeMe, recordSolve, isConfigured, titleBadge } from "./community.js";
 
 const STATS_KEY = "fascca.puzzles.stats";
 
@@ -190,7 +190,7 @@ export async function renderPuzzles(view, parts = []) {
     } else if (st.me === null) {
       el.myRating.innerHTML = `<span class="muted small">Войдите, чтобы рейтинг сохранялся: <a href="#/account">Аккаунт</a></span>`;
     } else {
-      el.myRating.innerHTML = `Ваш рейтинг: <b>${st.me.rating}</b>`;
+      el.myRating.innerHTML = `Ваш рейтинг: <b>${st.me.rating}</b> ${titleBadge(st.me.rating)}`;
     }
   }
 
@@ -235,11 +235,11 @@ export async function renderPuzzles(view, parts = []) {
   }
 
   function addLog(c, result) {
-    st.log.unshift({ id: c.p.id, pr: c.p.rating, score: scoreOf(c), delta: result ? result.delta : null });
+    st.log.unshift({ id: c.p.id, pr: c.p.rating, score: scoreOf(c), delta: result ? result.delta : null, repeat: !!result?.repeat });
     const rows = st.log.slice(0, 60).map((r) => {
       const cls = r.score === 0 ? "bad" : r.score === 1 ? "ok" : "mid";
       const mark = r.score === 1 ? "✓" : r.score === 0 ? "✗" : "~";
-      const delta = r.delta === null ? "—" : r.delta > 0 ? `+${r.delta}` : `${r.delta}`;
+      const delta = r.delta === null ? "—" : r.repeat ? "повтор, 0" : r.delta > 0 ? `+${r.delta}` : `${r.delta}`;
       return `<div class="solve ${cls}">
         <span>${mark} Задача ${esc(r.id)}</span>
         <span class="muted small">рейтинг задачи ${esc(r.pr)}</span>
@@ -275,6 +275,8 @@ export async function renderPuzzles(view, parts = []) {
 
     if (c.revealed) {
       setStatus("Решение показано. Рейтинг снижен.", "bad");
+    } else if (result?.repeat) {
+      setStatus(`Задача уже засчитывалась раньше, очки не начисляются. Рейтинг: ${result.after}.`, "");
     } else if (result) {
       const sign = result.delta > 0 ? `+${result.delta}` : `${result.delta}`;
       setStatus(`Задача решена! Рейтинг ${sign} (стало ${result.after}).`, "ok");

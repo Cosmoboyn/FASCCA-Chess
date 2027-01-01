@@ -9,7 +9,7 @@ import { renderVideos } from "./videos.js";
 import { renderLocal } from "./local.js";
 import { initTheme } from "./theme.js";
 import { renderAnalysis } from "./analysis.js";
-import { renderAccount, renderChat, watchUser, isConfigured, nameOf } from "./community.js";
+import { renderAccount, renderChat, renderReportsPage, watchUser, subscribeMe, isConfigured, nameOf } from "./community.js";
 
 const view = $("#view");
 let current = { cleanup() {} };
@@ -19,6 +19,7 @@ const ROUTES = {
   themes: renderThemes,
   search: renderSearch,
   newgame: renderNewGame,
+  reports: renderReportsPage,
   computer: renderComputer,
   openings: renderOpenings,
   videos: renderVideos,
@@ -123,6 +124,13 @@ function initAccountLink() {
   if (!isConfigured()) return;
   watchUser((u) => {
     link.textContent = u ? nameOf(u) || "Аккаунт" : "Вход";
+  }).catch(() => {});
+
+  // Вкладка «Жалобы» видна только модераторам и админам
+  const reportsLink = html(`<a href="#/reports" data-nav="reports" hidden>Жалобы</a>`);
+  document.querySelector(".nav").append(reportsLink);
+  subscribeMe((data) => {
+    reportsLink.hidden = !(data && ["admin", "moderator"].includes(data.profile.role));
   }).catch(() => {});
 }
 initAccountLink();

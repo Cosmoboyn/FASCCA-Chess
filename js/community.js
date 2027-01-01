@@ -7,6 +7,30 @@ const VER = "11.0.2";
 const G = `https://www.gstatic.com/firebasejs/${VER}`;
 const NAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 export const START_RATING = 1200;
+export const MAX_RATING = 3500;
+
+// Звания по рейтингу: звание действует от своего порога до следующего
+export const TITLES = [
+  { code: "SM", min: 900 },
+  { code: "ACG", min: 1100 },
+  { code: "AGP", min: 1500 },
+  { code: "AEP", min: 1700 },
+  { code: "CMP", min: 1900 },
+  { code: "TM", min: 2100 },
+  { code: "BPS", min: 2300 },
+  { code: "BM", min: 2700 },
+  { code: "FPS", min: 3000 },
+];
+export const titleFor = (r) => {
+  if (typeof r !== "number" || r < TITLES[0].min) return null;
+  let code = null;
+  for (const t of TITLES) if (r >= t.min) code = t.code;
+  return code;
+};
+export const titleBadge = (r) => {
+  const t = titleFor(r);
+  return t ? `<span class="title-badge">${t}</span>` : "";
+};
 const K = 24; // сила изменения рейтинга за одну задачу
 let cache = null;
 
@@ -108,9 +132,9 @@ export const expected = (userR, puzzleR) => 1 / (1 + Math.pow(10, (puzzleR - use
 // Сложная задача: за решение дают много, за провал почти не снимают.
 // Лёгкая задача: за решение дают мало, за провал снимают много.
 export function ratingChange(userR, puzzleR, score) {
-  const d = Math.round(K * (score - expected(userR, puzzleR)));
-  if (score === 1 && d < 1) return 1;
-  if (score === 0 && d > -1) return -1;
+  let d = Math.round(K * (score - expected(userR, puzzleR)));
+  if (score > 0 && d < 1) d = 1; // за успешное решение всегда хотя бы +1
+  if (score === 0 && d > -1) d = -1;
   return d;
 }
 
@@ -119,16 +143,21 @@ export async function recordSolve({ pid, pr, score }) {
   const { F, auth, db } = await firebase();
   const uid = auth.currentUser?.uid;
   if (!uid) return null;
+  const solvesCol = F.collection(db, "users", uid, "solves");
+  // Повтор той же задачи: очки не начисляются
+  const prev = await F.getDocs(F.query(solvesCol, F.where("pid", "==", pid), F.limit(1)));
+  const repeat = !prev.empty;
   const userRef = F.doc(db, "users", uid);
-  const solveRef = F.doc(F.collection(db, "users", uid, "solves"));
+  const solveRef = F.doc(solvesCol);
   return F.runTransaction(db, async (tx) => {
     const snap = await tx.get(userRef);
     const before = typeof snap.data()?.rating === "number" ? snap.data().rating : START_RATING;
-    const delta = ratingChange(before, pr, score);
-    const after = before + delta;
-    tx.set(userRef, { rating: after }, { merge: true });
-    tx.set(solveRef, { pid, pr, score, delta, after, ts: F.serverTimestamp() });
-    return { before, delta, after };
+    const wanted = repeat ? 0 : ratingChange(before, pr, score);
+    const after = Math.min(MAX_RATING, before + wanted);
+    const delta = after - before;
+    if (!repeat) tx.set(userRef, { rating: after }, { merge: true });
+    tx.set(solveRef, { pid, pr, score, delta, after, repeat, ts: F.serverTimestamp() });
+    return { before, delta, after, repeat };
   });
 }
 
@@ -248,8 +277,8 @@ export async function renderAccount(view, parts = []) {
       <div class="acc-head">
         <div class="avatar">${profile.avatar ? `<img src="${esc(profile.avatar)}" alt="">` : esc(name.slice(0, 1).toUpperCase())}</div>
         <div class="acc-id">
-          <h1>${esc(name)}${roleBadge(profile.role)}</h1>
-          <div class="acc-rating"><b>${rating}</b> <span class="muted">рейтинг</span></div>
+          <h1>${esc(name)}${roleBadge(profile.role)}${titleBadge(rating)}</h1>
+          <div class="acc-rating"><b>${rating}</b> <span class="muted">рейтинг</span> ${titleBadge(rating)}</div>
           ${profile.fide ? `<div class="muted small">Рейтинг ФИДЕ: ${esc(profile.fide)}</div>` : ""}
           <div class="muted small">Решено задач: ${solves.length} · без ошибок: ${clean}</div>
         </div>
@@ -416,7 +445,6 @@ export async function renderChat(view) {
   view.append(html(`
     <section class="chat">
       <div class="page-title"><h1>Чат</h1><p id="who"></p></div>
-      <div id="reports-box"></div>
       <div class="panel chat-box">
         <div id="list" class="chat-list"><div class="loading">Загружаем сообщения…</div></div>
         <form id="send" class="chat-form">
@@ -431,7 +459,6 @@ export async function renderChat(view) {
   const go = $("#go", view);
   const hint = $("#hint", view);
   const who = $("#who", view);
-  const reportsBox = $("#reports-box", view);
 
   const setHint = (text, cls = "bad") => { hint.textContent = text; hint.className = "status-line " + cls; };
 
@@ -454,7 +481,6 @@ export async function renderChat(view) {
   let user = null;
   let myRole = null;
   let lastRows = [];
-  let unsubReports = null;
   const roleCache = new Map();
   const roleFor = (uid) => {
     if (!roleCache.has(uid)) {
@@ -501,32 +527,6 @@ export async function renderChat(view) {
     }
   );
 
-  function renderReports() {
-    if (unsubReports) { unsubReports(); unsubReports = null; }
-    reportsBox.innerHTML = "";
-    if (!canModerate()) return;
-    unsubReports = F.onSnapshot(
-      F.query(F.collection(db, "reports"), F.orderBy("ts", "desc"), F.limit(50)),
-      (snap) => {
-        if (!alive) return;
-        const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        reportsBox.innerHTML = `
-          <div class="panel reports">
-            <h2>Жалобы: ${rows.length}</h2>
-            ${rows.length ? rows.map((r) => `
-              <div class="report">
-                <div><b>${esc(r.author || "?")}</b>: ${esc(r.text || "(сообщение уже удалено)")}</div>
-                <div class="controls">
-                  ${r.msgId ? `<button class="btn small danger" type="button" data-rdel="${esc(r.msgId)}" data-rid="${esc(r.id)}">Удалить сообщение</button>` : ""}
-                  <button class="btn small ghost" type="button" data-rid="${esc(r.id)}">Закрыть жалобу</button>
-                </div>
-              </div>`).join("") : `<p class="muted small">Жалоб нет</p>`}
-          </div>`;
-      },
-      (err) => { reportsBox.innerHTML = `<p class="status-line bad">${esc(errorText(err))}</p>`; }
-    );
-  }
-
   list.addEventListener("click", async (e) => {
     const del = e.target.closest("[data-del]");
     const rep = e.target.closest("[data-report]");
@@ -535,27 +535,21 @@ export async function renderChat(view) {
         await F.deleteDoc(F.doc(db, "messages", del.dataset.del));
       }
       if (rep && user) {
+        const reason = prompt("Причина жалобы (коротко):");
+        if (!reason || !reason.trim()) return;
         const m = lastRows.find((r) => r.id === rep.dataset.report);
         await F.addDoc(F.collection(db, "reports"), {
           msgId: rep.dataset.report,
           text: m?.text || "",
           author: m?.name || "",
+          authorUid: m?.uid || "",
+          fromName: nameOf(user),
           from: user.uid,
+          reason: reason.trim().slice(0, 300),
           ts: F.serverTimestamp(),
         });
-        setHint("Жалоба отправлена", "ok");
+        setHint("Жалоба отправлена, её увидят модераторы", "ok");
       }
-    } catch (err) {
-      setHint(errorText(err));
-    }
-  });
-
-  reportsBox.addEventListener("click", async (e) => {
-    const b = e.target.closest("button[data-rid]");
-    if (!b) return;
-    try {
-      if (b.dataset.rdel) await F.deleteDoc(F.doc(db, "messages", b.dataset.rdel));
-      await F.deleteDoc(F.doc(db, "reports", b.dataset.rid));
     } catch (err) {
       setHint(errorText(err));
     }
@@ -582,7 +576,6 @@ export async function renderChat(view) {
     }
     if (!alive) return;
     state();
-    renderReports();
     paint();
   });
 
@@ -612,7 +605,6 @@ export async function renderChat(view) {
       alive = false;
       unsubMsgs();
       unsubAuth();
-      if (unsubReports) unsubReports();
     },
   };
 }
@@ -624,4 +616,76 @@ function time(ts) {
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ---------- страница «Жалобы» (только модераторы и админы) ----------
+export async function renderReportsPage(view) {
+  view.append(html(`
+    <section class="reports-page">
+      <div class="page-title"><h1>Жалобы</h1><p id="cnt"></p></div>
+      <div id="rbox"><div class="loading">Загружаем…</div></div>
+    </section>`));
+  const box = $("#rbox", view);
+  if (!isConfigured()) {
+    box.innerHTML = `<div class="empty">${errorText(new Error("NOT_CONFIGURED"))}</div>`;
+    return { cleanup() {} };
+  }
+  const { A, F, auth, db } = await firebase();
+  let alive = true;
+  let unsubReports = null;
+  const stop = () => { if (unsubReports) { unsubReports(); unsubReports = null; } };
+
+  const unsubAuth = A.onAuthStateChanged(auth, async (u) => {
+    stop();
+    if (!alive) return;
+    if (!u) { box.innerHTML = `<div class="empty">Войдите в аккаунт модератора.</div>`; return; }
+    let role = null;
+    try { role = (await F.getDoc(F.doc(db, "users", u.uid))).data()?.role || null; } catch { role = null; }
+    if (!alive) return;
+    if (role !== "admin" && role !== "moderator") {
+      box.innerHTML = `<div class="empty">Этот раздел только для модераторов.</div>`;
+      return;
+    }
+    unsubReports = F.onSnapshot(
+      F.query(F.collection(db, "reports"), F.orderBy("ts", "desc"), F.limit(100)),
+      (snap) => {
+        if (!alive) return;
+        const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        $("#cnt", view).textContent = `Открытых жалоб: ${rows.length}`;
+        box.innerHTML = rows.length ? `<div class="reports">${rows.map((r) => `
+          <div class="report">
+            <div class="report-meta">
+              <span><b>${esc(r.fromName || "?")}</b> пожаловался на <b>${esc(r.author || "?")}</b></span>
+              <span class="muted small">${r.ts?.toDate ? r.ts.toDate().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""}</span>
+            </div>
+            <div><span class="muted small">Причина:</span> ${esc(r.reason || "не указана")}</div>
+            <div class="report-text">«${esc(r.text || "сообщение уже удалено")}»</div>
+            <div class="controls">
+              ${r.msgId ? `<button class="btn small danger" type="button" data-rdel="${esc(r.msgId)}" data-rid="${esc(r.id)}">Удалить сообщение</button>` : ""}
+              <button class="btn small ghost" type="button" data-rid="${esc(r.id)}">Закрыть жалобу</button>
+            </div>
+          </div>`).join("")}</div>` : `<div class="empty">Жалоб нет</div>`;
+      },
+      (err) => { box.innerHTML = `<div class="empty">${esc(errorText(err))}</div>`; }
+    );
+  });
+
+  box.addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-rid]");
+    if (!b) return;
+    try {
+      if (b.dataset.rdel) await F.deleteDoc(F.doc(db, "messages", b.dataset.rdel));
+      await F.deleteDoc(F.doc(db, "reports", b.dataset.rid));
+    } catch (err) {
+      box.insertAdjacentHTML("afterbegin", `<p class="status-line bad">${esc(errorText(err))}</p>`);
+    }
+  });
+
+  return {
+    cleanup() {
+      alive = false;
+      stop();
+      unsubAuth();
+    },
+  };
 }
